@@ -231,7 +231,7 @@ const Hero = () => {
       };
 
       const apiBaseUrl =
-        "https://global-murex.vercel.app";
+        "https://global-nine-orpin.vercel.app";
 
       const response = await fetch(
         `${apiBaseUrl}/api/lead`,

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
 import "./App.css";
 
@@ -45,6 +46,17 @@ import AI from "./Pages/AI.jsx";
 import ScrollToTop from "./Components/ScrollToTop.jsx";
 
 function App() {
+  useEffect(() => {
+    const scriptUrl = "https://unpkg.com/@elevenlabs/convai-widget-embed";
+    if (document.querySelector(`script[src="${scriptUrl}"]`)) return;
+
+    const script = document.createElement("script");
+    script.src = scriptUrl;
+    script.async = true;
+    script.type = "text/javascript";
+    document.body.appendChild(script);
+  }, []);
+
   return (
     <Router>
       <ScrollToTop />
@@ -96,9 +108,9 @@ function App() {
         <Route path="/cancellation-and-refund-policy" element={<Refund/>}/>
         <Route path="/aritificial-intelligence-use-policy" element={<AI/>}/>
       </Routes>
-      <elevenlabs-convai
-        agent-id="agent_5301m9chrsqtfha9770akjetzgy8" 
-      />
+      {/* <elevenlabs-convai
+        agent-id="agent_5301m9chrsqtfha9770akjetzgy8"
+      ></elevenlabs-convai> */}
       <Footer />
     </Router>
   );

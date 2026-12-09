@@ -96,6 +96,9 @@ function App() {
         <Route path="/cancellation-and-refund-policy" element={<Refund/>}/>
         <Route path="/aritificial-intelligence-use-policy" element={<AI/>}/>
       </Routes>
+      <elevenlabs-convai
+        agent-id="agent_5301m9chrsqtfha9770akjetzgy8" 
+      />
       <Footer />
     </Router>
   );

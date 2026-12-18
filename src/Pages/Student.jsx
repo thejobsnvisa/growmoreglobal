@@ -16,11 +16,11 @@ const Student = () => {
     return (
         <>
          <Helmet>
-            <title>Student Visa Services | Growmore Global Visa</title>
+            <title>Student Visa Consultant in Ahmedabad | Growmore Global Visa</title>
     
             <meta
               name="description"
-              content="Get your student visa with Growmore Global Visa. We provide expert guidance for international students pursuing education abroad."
+              content="Plan your study abroad journey with a student visa consultant in Ahmedabad. Admission, documents, funds and visa filing for 10+ countries."
             />
     
             {/* ✅ Canonical for About Us page */}
@@ -29,11 +29,11 @@ const Student = () => {
             {/* ✅ OG */}
             <meta
               property="og:title"
-              content="Student Visa Services | Growmore Global Visa"
+              content="Student Visa Consultant in Ahmedabad | Growmore Global Visa"
             />
             <meta
               property="og:description"
-              content="Get your student visa with Growmore Global Visa. We provide expert guidance for international students pursuing education abroad."
+              content="Plan your study abroad journey with a student visa consultant in Ahmedabad. Admission, documents, funds and visa filing for 10+ countries."
             />
             <meta property="og:url" content={url} />
             <meta property="og:image" content={ogImage} />
@@ -67,8 +67,8 @@ const Student = () => {
           </p>
 
           {/* Banner Heading */}
-          <h1 className="mt-2 text-3xl font-semibold leading-tight text-[#669980] sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl">
-            Student Visa
+          <h1 className="mt-2 text-3xl w-[300px] lg:w-[500px] font-semibold leading-tight text-[#669980] sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl">
+            Student Visa Consultants in Ahmedabad
           </h1>
         </div>
       </section>

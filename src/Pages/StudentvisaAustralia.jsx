@@ -13,11 +13,11 @@ const StudentvisaAustralia = () => {
         return (
             <>
              <Helmet>
-                <title>Australian Student Visa Services | Growmore Global Visa</title>
+                <title>Australia Student Visa Consultant in Ahmedabad | Growmore</title>
         
                 <meta
                   name="description"
-                  content="Study in Australia with Growmore Global Visa. We provide expert guidance for student visa applications, eligibility checks, and document support for Australian education aspirants."
+                  content="Apply for an Australia student visa (subclass 500) with expert help in Ahmedabad: course choice, GTE/GS, OSHC, funds and visa filing."
                 />
         
                 {/* ✅ Canonical for Australian Student Visa page */}
@@ -26,17 +26,17 @@ const StudentvisaAustralia = () => {
                 {/* ✅ OG */}
                 <meta
                   property="og:title"
-                  content="Australian Student Visa Services | Growmore Global Visa"
+                  content="Australia Student Visa Consultant in Ahmedabad | Growmore"
                 />
                 <meta
                   property="og:description"
-                  content="Study in Australia with Growmore Global Visa. We provide expert guidance for student visa applications, eligibility checks, and document support for Australian education aspirants."
+                  content="Apply for an Australia student visa (subclass 500) with expert help in Ahmedabad: course choice, GTE/GS, OSHC, funds and visa filing."
                 />
                 <meta property="og:url" content={url} />
                 <meta property="og:image" content={ogImage} />
                 <meta property="og:image:secure_url" content={ogImage} />
                 <meta property="og:image:type" content="image/png" />
-                <meta property="og:image:alt" content="Australian Student Visa Services | Growmore Global Visa" />
+                <meta property="og:image:alt" content="Australia Student Visa Consultant in Ahmedabad | Growmore" />
                 <meta name="twitter:card" content="summary_large_image" />
                 <meta name="twitter:image" content={ogImage} />
         
@@ -128,7 +128,8 @@ const StudentvisaAustralia = () => {
         
                     sm:mt-8
                     sm:text-[44px]
-        
+                    w-[300px]
+                    lg:w-[500px]
                     md:mt-10
                     md:text-[50px]
                     lg:ml-[8px]
@@ -136,7 +137,7 @@ const StudentvisaAustralia = () => {
                     lg:text-[50px]
                   "
           >
-            Student Visa Australia
+            Australia Student Visa Consultants in Ahmedabad
           </h1>
         </div>
       </section>

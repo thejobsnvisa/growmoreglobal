@@ -66,11 +66,11 @@ const PointsCalculator = () => {
     return (
         <>
           <Helmet>
-            <title>Australia PR Points Calculator | Growmore Global Visa</title>
+            <title>Australia PR Points Calculator 2026 | Growmore</title>
     
             <meta
               name="description"
-              content="Estimate your Australia skilled migration points based on age, English ability, work experience, education, and other factors with the Australia PR Points Calculator from Growmore Global Visa."
+              content="Free Australia PR points calculator for subclass 189, 190 and 491 visas. Check your points in 2026 and book a free consultation."
             />
     
             {/* ✅ Canonical for Australia PR Points Calculator */}
@@ -79,7 +79,7 @@ const PointsCalculator = () => {
             {/* ✅ OG */}
             <meta
               property="og:title"
-              content="Australia PR Points Calculator | Growmore Global Visa"
+              content="Australia PR Points Calculator 2026 | Growmore"
             />
             <meta
               property="og:description"

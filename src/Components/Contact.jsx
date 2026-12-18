@@ -140,195 +140,148 @@ const Contact = () => {
      FORM SUBMIT
      ========================================================= */
 
+  
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (isSubmitting) return;
 
     setStatusMessage({
       type: "",
       text: "",
     });
 
-    /* -------------------------
-       REQUIRED FIELD VALIDATION
-       ------------------------- */
-
-    const requiredFields = [
-      { name: "name", label: "Name" },
-      { name: "email", label: "Email" },
-      { name: "phone", label: "Phone number" },
-      { name: "inquiry", label: "Inquiry type" },
-      { name: "country", label: "Destination country" },
-    ];
-
-    const missingField = requiredFields.find(({ name }) => {
-      return !String(formData[name] || "").trim();
-    });
-
-    if (missingField) {
-      const message = `${missingField.label} is required.`;
-
-      setStatusMessage({
-        type: "error",
-        text: message,
-      });
-
-      toast.error(message);
+    if (
+      !formData.name.trim() ||
+      !formData.email.trim() ||
+      !formData.phone.trim()
+    ) {
+      toast.error(
+        "Please fill in your name, email and contact number."
+      );
       return;
     }
 
-    /* -------------------------
-       EMAIL VALIDATION
-       ------------------------- */
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(formData.email.trim())) {
-      const message = "Please enter a valid email address.";
-
-      setStatusMessage({
-        type: "error",
-        text: message,
-      });
-
-      toast.error(message);
+    if (
+      !formData.inquiry.trim() ||
+      !formData.country.trim()
+    ) {
+      toast.error(
+        "Please select an inquiry type and destination country."
+      );
       return;
     }
 
-    /* -------------------------
-       PHONE VALIDATION
-       ------------------------- */
+    /* =======================================================
+       RECAPTCHA
+       ======================================================= */
 
-    const fullPhoneNumber = String(formData.phone || "").trim();
+    const captchaToken = recaptchaRef.current
+      ? recaptchaRef.current.getValue()
+      : null;
 
-    const phoneDigits = fullPhoneNumber.replace(/\D/g, "");
-
-    if (!fullPhoneNumber || phoneDigits.length < 7) {
-      const message = "Please enter a valid phone number.";
-
-      setStatusMessage({
-        type: "error",
-        text: message,
-      });
-
-      toast.error(message);
+    if (recaptchaSiteKey && !captchaToken) {
+      toast.warn("Please verify the captcha");
       return;
     }
-
-    /* -------------------------
-       CAPTCHA VALIDATION
-       ------------------------- */
-
-    const tokenFromCaptcha =
-      !isPrerendering && recaptchaRef.current
-        ? recaptchaRef.current.getValue()
-        : "";
-
-    if (!isPrerendering && recaptchaSiteKey && !tokenFromCaptcha) {
-      const message = "Please verify the captcha before submitting.";
-
-      setStatusMessage({
-        type: "error",
-        text: message,
-      });
-
-      toast.warn(message);
-      return;
-    }
-
-    /* -------------------------
-       START SUBMISSION
-       ------------------------- */
 
     setIsSubmitting(true);
 
     try {
+      /* =====================================================
+         PHONE NUMBER
+         ===================================================== */
+
+      const callingCode =
+        getCountryCallingCode(
+          formData.phoneCountry
+        );
+
+      const fullPhoneNumber = formData.phone
+        ? `+${callingCode}${formData.phone.replace(
+            `+${callingCode}`,
+            ""
+          )}`
+        : "";
+
+      /* =====================================================
+         API PAYLOAD
+         ===================================================== */
+
       const payload = {
-        name: formData.name.trim(),
-        email: formData.email.trim(),
+        name: formData.name,
+        email: formData.email,
         phone: fullPhoneNumber,
-        visaType: formData.inquiry || "General Inquiry",
-        message: `[Destination Country: ${formData.country || "Not Specified"}] ${formData.comments || ""}`.trim(),
-        captchaToken: tokenFromCaptcha || "",
+        visaType:
+          formData.inquiry || "General Inquiry",
+        message:
+          `[Destination Country: ${
+            formData.country || "Not Specified"
+          }] ${formData.comments}`.trim(),
+        captchaToken,
         source: "Website Hero Form",
       };
 
-      const apiBaseUrl = "https://global-murex.vercel.app";
+      const apiBaseUrl =
+        "https://global-nine-orpin.vercel.app";
 
-      const response = await fetch(`${apiBaseUrl}/api/lead`, {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-
-        body: JSON.stringify(payload),
-      });
-
-      const responseText = await response.text();
-
-      let result = {};
-
-      if (responseText.trim()) {
-        try {
-          result = JSON.parse(responseText);
-        } catch {
-          throw new Error(
-            "The server returned an invalid response. Please try again later."
-          );
+      const response = await fetch(
+        `${apiBaseUrl}/api/lead`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
         }
-      }
+      );
 
-      /* -------------------------
-         SUCCESS HANDLING
-         ------------------------- */
+      /* =====================================================
+         RESPONSE
+         ===================================================== */
 
-      if (response.ok && result.success) {
-        const successMessage =
-          result.message ||
-          "Thank you! Our team will contact you shortly.";
+      const result = await response.json();
 
-        setStatusMessage({
-          type: "success",
-          text: successMessage,
-        });
-
-        toast.success(successMessage);
-
-        // Reset form
-        setFormData(initialFormData);
-
-        if (recaptchaRef.current) {
-          recaptchaRef.current.reset();
-        }
-      } else {
-        const errorMessage =
+      if (!response.ok || !result.success) {
+        throw new Error(
           result.message ||
           result.error ||
-          `Server error: ${response.status}`;
-
-        throw new Error(errorMessage);
+          "Submission failed"
+        );
       }
-    } catch (error) {
-      console.error("Form Submission Error:", error);
 
-      const errorMessage =
-        error && error.message
-          ? error.message
-          : "An error occurred while submitting. Please try again.";
+      /* =====================================================
+         SUCCESS
+         ===================================================== */
+
+      // Send GA4 event only after successful API submission
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "form_submit", {
+          form_name: "Website Hero Form",
+          form_type: "lead_form",
+          visa_type: formData.inquiry,
+        });
+      }
+
+      alert("Thank you! Our team will contact you shortly.");
+
+      e.target.reset();
+      setFormData(initialFormData);
+      recaptchaRef.current?.reset();
+    } catch (err) {
+      console.error(
+        "Form Submission Error:",
+        err
+      );
+
+      const message =
+        err.message ||
+        "An error occurred while submitting your request. Please try again later.";
+
+      toast.error(message);
 
       setStatusMessage({
         type: "error",
-        text: errorMessage,
+        text: message,
       });
-
-      toast.error(errorMessage);
-
-      if (recaptchaRef.current) {
-        recaptchaRef.current.reset();
-      }
     } finally {
       setIsSubmitting(false);
     }

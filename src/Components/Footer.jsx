@@ -13,7 +13,7 @@ import bg from "../assets/bg.png";
 
 const Footer = () => {
   return (
-    <footer className="relative w-full xl:mt-[-285px] lg:mt-[-305px] mt-[-310px] text-white pt-16 pb-8 overflow-hidden min-h-[600px] flex flex-col justify-end">
+    <footer className="relative w-full xl:mt-[-270px] lg:mt-[-205px] mt-[-250px] text-white pt-16 pb-8 overflow-hidden min-h-[600px] flex flex-col justify-end">
       
       {/* Background Curve Image (Wavy background covering the full area) */}
       <div className="absolute inset-0 w-full h-full pointer-events-none z-0 ">

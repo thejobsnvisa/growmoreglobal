@@ -13,11 +13,11 @@ const StudentvisaCanada = () => {
           return (
               <>
                <Helmet>
-                  <title>Canadian Student Visa Services | Growmore Global Visa</title>
+                  <title>Canada Student Visa Consultant in Ahmedabad | Growmore</title>
           
                   <meta
                     name="description"
-                    content="Study in Canada with Growmore Global Visa. We provide expert guidance for student visa applications, eligibility checks, and document support for Canadian education aspirants."
+                    content="Get your Canada study permit with expert help in Ahmedabad: college admission, SDS/non-SDS file, GIC, funds and visa filing"
                   />
           
                   {/* ✅ Canonical for Canadian Student Visa page */}
@@ -26,17 +26,17 @@ const StudentvisaCanada = () => {
                   {/* ✅ OG */}
                   <meta
                     property="og:title"
-                    content="Canadian Student Visa Services | Growmore Global Visa"
+                    content="Canada Student Visa Consultant in Ahmedabad | Growmore"
                   />
                   <meta
                     property="og:description"
-                    content="Study in Canada with Growmore Global Visa. We provide expert guidance for student visa applications, eligibility checks, and document support for Canadian education aspirants."
+                    content="Get your Canada study permit with expert help in Ahmedabad: college admission, SDS/non-SDS file, GIC, funds and visa filing"
                   />
                   <meta property="og:url" content={url} />
                   <meta property="og:image" content={ogImage} />
                   <meta property="og:image:secure_url" content={ogImage} />
                   <meta property="og:image:type" content="image/png" />
-                  <meta property="og:image:alt" content="Canadian Student Visa Services | Growmore Global Visa" />
+                  <meta property="og:image:alt" content="Canada Student Visa Consultant in Ahmedabad | Growmore" />
                   <meta name="twitter:card" content="summary_large_image" />
                   <meta name="twitter:image" content={ogImage} />
           
@@ -128,7 +128,8 @@ const StudentvisaCanada = () => {
               
                           sm:mt-8
                           sm:text-[44px]
-              
+                          w-[300px]
+                          lg:w-[500px]
                           md:mt-10
                           md:text-[50px]
                           lg:ml-[8px]
@@ -136,7 +137,7 @@ const StudentvisaCanada = () => {
                           lg:text-[50px]
                         "
                 >
-                  Student Visa Canada
+                 Canada Student Visa Consultants in Ahmedabad
                 </h1>
               </div>
             </section>

@@ -13,11 +13,11 @@ const StudentvisaFrance = () => {
               return (
                   <>
                    <Helmet>
-                      <title>France Student Visa Services | Growmore Global Visa</title>
+                      <title>France Student Visa Consultant in Ahmedabad | Growmore</title>
               
                       <meta
                         name="description"
-                        content="Study in France with Growmore Global Visa. We provide expert guidance for student visa applications, eligibility checks, and document support for French education aspirants."
+                        content="Study in France with expert student visa help from Growmore Global Visa in Ahmedabad: admission, documents, funds and visa filing"
                       />
               
                       {/* ✅ Canonical for Dubai Student Visa page */}
@@ -26,17 +26,17 @@ const StudentvisaFrance = () => {
                       {/* ✅ OG */}
                       <meta
                         property="og:title"
-                        content="France Student Visa Services | Growmore Global Visa"
+                        content="France Student Visa Consultant in Ahmedabad | Growmore"
                       />
                       <meta
                         property="og:description"
-                        content="Study in France with Growmore Global Visa. We provide expert guidance for student visa applications, eligibility checks, and document support for French education aspirants."
+                        content="Study in France with expert student visa help from Growmore Global Visa in Ahmedabad: admission, documents, funds and visa filing"
                       />
                       <meta property="og:url" content={url} />
                       <meta property="og:image" content={ogImage} />
                       <meta property="og:image:secure_url" content={ogImage} />
                       <meta property="og:image:type" content="image/png" />
-                      <meta property="og:image:alt" content="France Student Visa Services | Growmore Global Visa" />
+                      <meta property="og:image:alt" content="France Student Visa Consultant in Ahmedabad | Growmore" />
                       <meta name="twitter:card" content="summary_large_image" />
                       <meta name="twitter:image" content={ogImage} />
               
@@ -120,7 +120,8 @@ const StudentvisaFrance = () => {
                   className="
                           mt-6
                           w-full
-                          max-w-[350px]
+                          w-[300px]
+                          lg:w-[500px]
                           text-[38px]
                           font-semibold
                           leading-[1.1]
@@ -136,7 +137,7 @@ const StudentvisaFrance = () => {
                           lg:text-[50px]
                         "
                 >
-                  Student Visa France
+                  France Student Visa Consultants in Ahmedabad
                 </h1>
               </div>
             </section>

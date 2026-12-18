@@ -79,11 +79,11 @@ const Work = () => {
       return (
           <>
            <Helmet>
-              <title>Work Visa Services | Growmore Global Visa</title>
+              <title>Work Visa Consultant in Ahmedabad | Growmore Global Visa</title>
       
               <meta
                 name="description"
-                content="Get your work visa with Growmore Global Visa. We provide expert guidance for professionals seeking employment opportunities abroad."
+                content="Find the right work visa for Australia, Canada, the UK, Germany and more with a work visa consultant in Ahmedabad. Eligibility, documents and filing."
               />
       
               {/* ✅ Canonical for Work Visa page */}
@@ -92,17 +92,17 @@ const Work = () => {
               {/* ✅ OG */}
               <meta
                 property="og:title"
-                content="Work Visa Services | Growmore Global Visa"
+                content="Work Visa Consultant in Ahmedabad | Growmore Global Visa"
               />
               <meta
                 property="og:description"
-                content="Get your work visa with Growmore Global Visa. We provide expert guidance for professionals seeking employment opportunities abroad."
+                content="Find the right work visa for Australia, Canada, the UK, Germany and more with a work visa consultant in Ahmedabad. Eligibility, documents and filing."
               />
               <meta property="og:url" content={url} />
               <meta property="og:image" content={ogImage} />
               <meta property="og:image:secure_url" content={ogImage} />
               <meta property="og:image:type" content="image/png" />
-              <meta property="og:image:alt" content="Work Visa Services | Growmore Global Visa" />
+              <meta property="og:image:alt" content="Work Visa Consultant in Ahmedabad | Growmore Global Visa" />
               <meta name="twitter:card" content="summary_large_image" />
               <meta name="twitter:image" content={ogImage} />
       
@@ -230,7 +230,8 @@ const Work = () => {
         font-semibold
         leading-none
         text-[#669980]
-
+        w-[300px]
+        lg:w-[500px]
         sm:text-[40px]
 
         md:text-[48px]
@@ -240,7 +241,7 @@ const Work = () => {
         xl:text-[60px]
       "
           >
-            Work Visa
+            Work Visa Consultants in Ahmedabad
           </h1>
         </div>
       </section>

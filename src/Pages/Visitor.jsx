@@ -11,11 +11,11 @@ const Visitor = () => {
   return (
     <>
     <Helmet>
-                  <title>Visitor Visa Services | Growmore Global Visa</title>
+                  <title>Visitor & Tourist Visa Consultant in Ahmedabad | Growmore</title>
           
                   <meta
                     name="description"
-                    content="Get your Visitor visa with Growmore Global Visa. We provide expert guidance for professionals seeking employment opportunities abroad."
+                    content="Visit family or travel abroad with a visitor visa consultant in Ahmedabad. Tourist visa help for Australia, Canada, the UK, USA and more."
                   />
           
                   {/* ✅ Canonical for Visitor Visa page */}
@@ -24,17 +24,17 @@ const Visitor = () => {
                   {/* ✅ OG */}
                   <meta
                     property="og:title"
-                    content="Visitor Visa Services | Growmore Global Visa"
+                    content="Visitor & Tourist Visa Consultant in Ahmedabad | Growmore"
                   />
                   <meta
                     property="og:description"
-                    content="Get your Visitor visa with Growmore Global Visa. We provide expert guidance for professionals seeking employment opportunities abroad."
+                    content="Visit family or travel abroad with a visitor visa consultant in Ahmedabad. Tourist visa help for Australia, Canada, the UK, USA and more."
                   />
                   <meta property="og:url" content={url} />
                   <meta property="og:image" content={ogImage} />
                   <meta property="og:image:secure_url" content={ogImage} />
                   <meta property="og:image:type" content="image/png" />
-                  <meta property="og:image:alt" content="Visitor Visa Services | Growmore Global Visa" />
+                  <meta property="og:image:alt" content="Visitor & Tourist Visa Consultant in Ahmedabad | Growmore" />
                   <meta name="twitter:card" content="summary_large_image" />
                   <meta name="twitter:image" content={ogImage} />
           
@@ -67,8 +67,8 @@ const Visitor = () => {
           </p>
 
           {/* Banner Heading */}
-          <h1 className="mt-4 text-[38px] font-semibold leading-[1.1] text-[#669980] sm:mt-6 sm:text-[44px] md:mt-8 md:text-[52px] lg:mt-10 lg:text-[60px]">
-            Visitor Visa
+          <h1 className="mt-4 w-[300px] lg:w-[500px] text-[38px] font-semibold leading-[1.1] text-[#669980] sm:mt-6 sm:text-[44px] md:mt-8 md:text-[52px] lg:mt-10 lg:text-[60px]">
+            Visitor & Tourist Visa Consultants in Ahmedabad
           </h1>
         </div>
       </section>

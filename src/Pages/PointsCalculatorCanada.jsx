@@ -51,11 +51,11 @@ const PointsCalculatorCanada = () => {
      return (
          <>
            <Helmet>
-             <title>Canada PR Points Calculator | Growmore Global Visa</title>
+             <title>Canada PR Points Calculator (CRS) 2026 | Growmore</title>
      
              <meta
                name="description"
-               content="Estimate your Canada PR points based on age, language proficiency, work experience, education, and other factors with the Canada PR Points Calculator from Growmore Global Visa."
+               content="Free Canada PR points calculator: check your CRS score for Express Entry in 2026, then book a free consultation with our Canada PR experts."
              />
      
              {/* ✅ Canonical for Canada PR Points Calculator */}
@@ -64,11 +64,11 @@ const PointsCalculatorCanada = () => {
              {/* ✅ OG */}
              <meta
                property="og:title"
-               content="Canada PR Points Calculator | Growmore Global Visa"
+               content="Canada PR Points Calculator (CRS) 2026 | Growmore"
              />
              <meta
                property="og:description"
-               content="Estimate your Canada PR points based on age, language proficiency, work experience, education, and other factors with the Canada PR Points Calculator from Growmore Global Visa."
+               content="Free Canada PR points calculator: check your CRS score for Express Entry in 2026, then book a free consultation with our Canada PR experts."
              />
      
              {/* ✅ Canonical for Canada PR Points Calculator */}
@@ -186,7 +186,7 @@ const PointsCalculatorCanada = () => {
                 2xl:ml-[-285px]
               "
           >
-            Canada PR Points Calculator
+            Canada PR Points Calculator (CRS Score)
           </h1>
         </div>
       </section>

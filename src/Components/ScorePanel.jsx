@@ -151,6 +151,29 @@ export default function ScorePanel({ scores, total }) {
           />
         </tbody>
       </table>
+
+      <a
+        href="/contact-us"
+        style={{
+          display: "block",
+          width: "100%",
+          marginTop: "24px",
+          padding: "12px 16px",
+          border: "none",
+          borderRadius: "12px",
+          backgroundColor: "#dff2ff",
+          color: "#009dcc",
+          fontSize: "15px",
+          fontWeight: 600,
+          textAlign: "center",
+          textDecoration: "none",
+          cursor: "pointer",
+          boxSizing: "border-box",
+        }}
+      >
+        Book a Consultation
+      </a>
+      
       </div>
       </div>
     </>

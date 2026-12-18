@@ -461,9 +461,9 @@ const Hero = () => {
                   xl:text-[50px]
                 "
               >
-                Your Global Journey
+                Study Abroad & Visa
                 <br />
-                Starts Here
+                Consultants in Ahmedabad
               </h1>
 
               {/* DIVIDER */}

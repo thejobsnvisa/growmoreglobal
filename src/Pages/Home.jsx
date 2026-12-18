@@ -18,11 +18,11 @@ const Home = () => {
   return (
     <>
      <Helmet>
-        <title>Growmore Global Visa | Global Migration Consultants Melbourne</title>
+        <title>Study Abroad & Visa Consultant in Ahmedabad | Growmore</title>
 
         <meta
           name="description"
-          content="Growmore Global Visa provides immigration and visa support in Melbourne for destinations around the world, including skilled migration, permanent residency, employer-sponsored visas, and documentation assistance."
+          content="Growmore Global Visa helps students and families in Ahmedabad with student, work, visitor and PR visas for Australia, Canada, the UK and more"
         />
 
         {/* ✅ Canonical for homepage */}
@@ -31,11 +31,11 @@ const Home = () => {
         {/* ✅ OG */}
         <meta
           property="og:title"
-          content="Growmore Global Visa | Immigration & Visa Consultants in Melbourne"
+          content="Study Abroad & Visa Consultant in Ahmedabad | Growmore"
         />
         <meta
           property="og:description"
-          content="Get expert immigration and visa support in Melbourne for skilled migration, permanent residency, employer-sponsored visas, and documentation assistance."
+          content="Growmore Global Visa helps students and families in Ahmedabad with student, work, visitor and PR visas for Australia, Canada, the UK and more."
         />
         <meta property="og:url" content={url} />
         <meta property="og:image" content={ogImage} />

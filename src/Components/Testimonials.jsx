@@ -19,7 +19,7 @@ const testimonials = [
   {
     id: -1,
     name: "Mayank Gandhi",
-    visa: "SC500 - Dubai student visa",
+    visa: "Dubai student visa",
     text: "I had a wonderful experience with this consultancy! The staff is extremely professional and supportive. They guided me very patiently and explained everything clearly, addressing all my doubts and concerns. Their excellent service and positive approach made the entire process smooth and stress-free. I am truly satisfied with their guidance and would highly recommend this consultancy to anyone looking for reliable and trustworthy assistance. Keep up the great work!",
   },
 
@@ -44,14 +44,14 @@ const testimonials = [
   {
     id: 3,
     name: "Hiya Bhatt",
-    visa: "SC500 - Student Visa",
+    visa: "SC500 - Australia Student Visa",
     text: "I am extremely thankful to Growmore Global Visa for helping me secure my Australian student visa smoothly, despite my case being slightly complex. The team provided clear guidance at every step, especially with documentation and SOP preparation. A special thanks to the Growmore Global Visa team for their continuous support and guidance throughout the process, even after admission.",
   },
   {
     id: 4,
     name: "Shristi Timilsena",
     visa: "SC500- Australia Student Visa",
-    text: "We are delighted that my husband’s student dependent visa was successfully granted with the help of Growmore Global Visa. Throughout the entire process, the team demonstrated professionalism, expertise, and unwavering support. TThanks to their expertise, the process was smooth and stress-free. We highly recommend Growmore Global Visa to anyone seeking reliable and efficient visa assistance.",
+    text: "We are delighted that my husband’s student dependent visa was successfully granted with the help of Growmore Global Visa. Throughout the entire process, the team demonstrated professionalism, expertise, and unwavering support. Thanks to their expertise, the process was smooth and stress-free. We highly recommend Growmore Global Visa to anyone seeking reliable and efficient visa assistance.",
   },
   {
     id: 5,
@@ -86,7 +86,7 @@ const testimonials = [
   {
     id: 10,
     name: "Zoya saiyed",
-    visa: "other",
+    visa: "",
     text: "Very excellent staff and they consult us very nicely . I will definitely recommend this to others also . They just cleared all the doubts in my mind . Very excellent Consultancy",
   },
 ];

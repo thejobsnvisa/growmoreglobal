@@ -3,10 +3,42 @@ import b1 from "../assets/b1.svg";
 import q9 from "../assets/q9.png";
 import VisitorVisa from "../Components/VisitorVisa";
 import bg2 from "../assets/bg5.png";
+import { Helmet } from "react-helmet-async";
 
 const Visitor = () => {
+   const url = "https://growmoreglobalvisa.com/services/visitor-visa/";
+    const ogImage = "https://growmoreglobalvisa.com/assets/img29-kS0-QExO.png";
   return (
     <>
+    <Helmet>
+                  <title>Visitor Visa Services | Growmore Global Visa</title>
+          
+                  <meta
+                    name="description"
+                    content="Get your Visitor visa with Growmore Global Visa. We provide expert guidance for professionals seeking employment opportunities abroad."
+                  />
+          
+                  {/* ✅ Canonical for Visitor Visa page */}
+                  <link rel="canonical" href={url} />
+          
+                  {/* ✅ OG */}
+                  <meta
+                    property="og:title"
+                    content="Visitor Visa Services | Growmore Global Visa"
+                  />
+                  <meta
+                    property="og:description"
+                    content="Get your Visitor visa with Growmore Global Visa. We provide expert guidance for professionals seeking employment opportunities abroad."
+                  />
+                  <meta property="og:url" content={url} />
+                  <meta property="og:image" content={ogImage} />
+                  <meta property="og:image:secure_url" content={ogImage} />
+                  <meta property="og:image:type" content="image/png" />
+                  <meta property="og:image:alt" content="Visitor Visa Services | Growmore Global Visa" />
+                  <meta name="twitter:card" content="summary_large_image" />
+                  <meta name="twitter:image" content={ogImage} />
+          
+                </Helmet>
       <section className="relative h-[300px] w-full overflow-hidden 2xl:h-[580px] sm:h-[340px] md:h-[370px] lg:h-[400px]">
         {/* Banner Image */}
         <img

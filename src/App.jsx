@@ -64,49 +64,49 @@ function App() {
 
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/about-us" element={<AboutUs />} />
+        <Route path="/about-us/" element={<AboutUs />} />
 
-        <Route path="/services/work-visa" element={<Work />} />
-        <Route path="/services/migration-visa" element={<Migration />} />
-        <Route path="/services/dependent-visa" element={<Dependent />} />
-        <Route path="/services/visitor-visa" element={<Visitor />} />
-        <Route path="/services/student-visa" element={<Student />} />
+        <Route path="/services/work-visa/" element={<Work />} />
+        <Route path="/services/migration-visa/" element={<Migration />} />
+        <Route path="/services/dependent-visa/" element={<Dependent />} />
+        <Route path="/services/visitor-visa/" element={<Visitor />} />
+        <Route path="/services/student-visa/" element={<Student />} />
 
-        <Route path="/latest-update/videos" element={<Videos />} />
-        <Route path="/latest-update/news" element={<News/>} />
+        <Route path="/latest-update/videos/" element={<Videos />} />
+        <Route path="/latest-update/news/" element={<News/>} />
         <Route path="/news/:slug/" element={<NewsArticle />} />
 
-        <Route path="/latest-update/blogs" element={<Blogs/>} />
+        <Route path="/latest-update/blogs/" element={<Blogs/>} />
         <Route path="/blogs/:slug/" element={<BlogsArticle />} />
 
 
-        <Route path="/english-test" element={<English />} />
-        <Route path="/english-test/ielts" element={<Ielts />} />
-        <Route path="/english-test/pte" element={<PTE />} />
-        <Route path="/english-test/toefl" element={<TOEFL/>} />
-        <Route path="/english-test/duolingo" element={<Duolingo/>} />
-        <Route path="/english-test/cambridge-c1-advanced" element={<Cambridge/>} />
-        <Route path="/english-test/languagecert-academic" element={<Acadmic/>} />
-        <Route path="/contact-us" element={<ContactUs/>}/>
-        <Route path="/brochures" element={<Brochures/>}/>
-        <Route path="/migration-assessment/points-calculator-australia" element={<PointsCalculator/>}/>
-        <Route path="/services/student-visa/australia" element={<StudentvisaAustralia/>}/>
-        <Route path="/services/student-visa/dubai" element={<StudentvisaDubai/>}/>
-        <Route path="/services/student-visa/france" element={<StudentvisaFrance/>}/>
-        <Route path="/services/student-visa/germany" element={<StudentvisaGermany/>}/>
-        <Route path="/services/student-visa/singapore" element={<StudentvisaSingapore/>}/>
-        <Route path="/services/student-visa/georgia" element={<StudentvisaGeorgia/>}/>
-        <Route path="/services/student-visa/russia" element={<StudentvisaRussia/>}/>
-        <Route path="/services/student-visa/new-zealand" element={<StudentvisaNewzealand/>}/>
-        <Route path="/services/student-visa/canada" element={<StudentvisaCanada/>}/>
-        <Route path="/services/student-visa/usa" element={< StudentvisaUsa/>}/>
-        <Route path="/services/student-visa/united-kingdom" element={<StudentvisaUk/>}/>
-        <Route path="/services/student-visa/europe" element={<StudentvisaEurope/>}/>
-        <Route path="/migration-assessment/points-calculator-canada" element={<PointsCalculatorCanada/>}/>
-        <Route path="/terms-services" element={<Terms/>}/>
-        <Route path="/privacy-policy" element={<Policy/>}/>
-        <Route path="/cancellation-and-refund-policy" element={<Refund/>}/>
-        <Route path="/aritificial-intelligence-use-policy" element={<AI/>}/>
+        <Route path="/english-test/" element={<English />} />
+        <Route path="/english-test/ielts/" element={<Ielts />} />
+        <Route path="/english-test/pte/" element={<PTE />} />
+        <Route path="/english-test/toefl/" element={<TOEFL/>} />
+        <Route path="/english-test/duolingo/" element={<Duolingo/>} />
+        <Route path="/english-test/cambridge-c1-advanced/" element={<Cambridge/>} />
+        <Route path="/english-test/languagecert-academic/" element={<Acadmic/>} />
+        <Route path="/contact-us/" element={<ContactUs/>}/>
+        <Route path="/brochures/" element={<Brochures/>}/>
+        <Route path="/migration-assessment/points-calculator-australia/" element={<PointsCalculator/>}/>
+        <Route path="/services/student-visa/australia/" element={<StudentvisaAustralia/>}/>
+        <Route path="/services/student-visa/dubai/" element={<StudentvisaDubai/>}/>
+        <Route path="/services/student-visa/france/" element={<StudentvisaFrance/>}/>
+        <Route path="/services/student-visa/germany/" element={<StudentvisaGermany/>}/>
+        <Route path="/services/student-visa/singapore/" element={<StudentvisaSingapore/>}/>
+        <Route path="/services/student-visa/georgia/" element={<StudentvisaGeorgia/>}/>
+        <Route path="/services/student-visa/russia/" element={<StudentvisaRussia/>}/>
+        <Route path="/services/student-visa/new-zealand/" element={<StudentvisaNewzealand/>}/>
+        <Route path="/services/student-visa/canada/" element={<StudentvisaCanada/>}/>
+        <Route path="/services/student-visa/usa/" element={< StudentvisaUsa/>}/>
+        <Route path="/services/student-visa/united-kingdom/" element={<StudentvisaUk/>}/>
+        <Route path="/services/student-visa/europe/" element={<StudentvisaEurope/>}/>
+        <Route path="/migration-assessment/points-calculator-canada/" element={<PointsCalculatorCanada/>}/>
+        <Route path="/terms-services/" element={<Terms/>}/>
+        <Route path="/privacy-policy/" element={<Policy/>}/>
+        <Route path="/cancellation-and-refund-policy/" element={<Refund/>}/>
+        <Route path="/aritificial-intelligence-use-policy/" element={<AI/>}/>
       </Routes>
       {/* <elevenlabs-convai
         agent-id="agent_5301m9chrsqtfha9770akjetzgy8"

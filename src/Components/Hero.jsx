@@ -150,79 +150,152 @@ const Hero = () => {
   /* =========================================================
      FORM SUBMIT
      ========================================================= */
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const token = recaptchaRef.current?.getValue();
+    setStatusMessage({
+      type: "",
+      text: "",
+    });
 
-    if (!token) {
+    if (
+      !formData.name.trim() ||
+      !formData.email.trim() ||
+      !formData.phone.trim()
+    ) {
+      toast.error(
+        "Please fill in your name, email and contact number."
+      );
+      return;
+    }
+
+    if (
+      !formData.inquiry.trim() ||
+      !formData.country.trim()
+    ) {
+      toast.error(
+        "Please select an inquiry type and destination country."
+      );
+      return;
+    }
+
+    /* =======================================================
+       RECAPTCHA
+       ======================================================= */
+
+    const captchaToken = recaptchaRef.current
+      ? recaptchaRef.current.getValue()
+      : null;
+
+    if (recaptchaSiteKey && !captchaToken) {
       toast.warn("Please verify the captcha");
       return;
     }
 
     setIsSubmitting(true);
-    setStatusMessage({ type: "", text: "" });
 
     try {
-      const formEntries = new FormData(e.target);
-      const data = Object.fromEntries(formEntries.entries());
+      /* =====================================================
+         PHONE NUMBER
+         ===================================================== */
+
+      const callingCode =
+        getCountryCallingCode(
+          formData.phoneCountry
+        );
+
+      const fullPhoneNumber = formData.phone
+        ? `+${callingCode}${formData.phone.replace(
+            `+${callingCode}`,
+            ""
+          )}`
+        : "";
+
+      /* =====================================================
+         API PAYLOAD
+         ===================================================== */
 
       const payload = {
-        name: data.name,
-        email: data.email,
-        phone: formData.phone,
-        visaType: data.inquiry,
-        country: data.country,
-        message: data.comments,
-        captchaToken: token,
+        name: formData.name,
+        email: formData.email,
+        phone: fullPhoneNumber,
+        visaType:
+          formData.inquiry || "General Inquiry",
+        message:
+          `[Destination Country: ${
+            formData.country || "Not Specified"
+          }] ${formData.comments}`.trim(),
+        captchaToken,
         source: "Website Hero Form",
       };
 
-      const BASE_URL = "https://growmore-one-eta.vercel.app";
+      const apiBaseUrl =
+        "https://global-nine-orpin.vercel.app";
 
-      const response = await fetch(`${BASE_URL}/api/lead`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetch(
+        `${apiBaseUrl}/api/lead`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      /* =====================================================
+         RESPONSE
+         ===================================================== */
 
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Submission failed");
+        throw new Error(
+          result.message ||
+          result.error ||
+          "Submission failed"
+        );
       }
+
+      /* =====================================================
+         SUCCESS
+         ===================================================== */
 
       // Send GA4 event only after successful API submission
       if (typeof window.gtag === "function") {
         window.gtag("event", "form_submit", {
           form_name: "Website Hero Form",
           form_type: "lead_form",
-          visa_type: data.inquiry,
+          visa_type: formData.inquiry,
         });
       }
 
-      setStatusMessage({
-        type: "success",
-        text: "Thank you! Our team will contact you shortly.",
-      });
       alert("Thank you! Our team will contact you shortly.");
 
       e.target.reset();
       setFormData(initialFormData);
       recaptchaRef.current?.reset();
-    } catch (error) {
+    } catch (err) {
+      console.error(
+        "Form Submission Error:",
+        err
+      );
+
+      const message =
+        err.message ||
+        "An error occurred while submitting your request. Please try again later.";
+
+      toast.error(message);
+
       setStatusMessage({
         type: "error",
-        text: error.message,
+        text: message,
       });
-      alert(`Error: ${error.message}`);
     } finally {
       setIsSubmitting(false);
     }
   };
-
 
   return (
     <section className="w-full overflow-hidden">
@@ -1075,7 +1148,9 @@ const Hero = () => {
                     "
                   >
                     <ReCAPTCHA
-                      sitekey={recaptchaSiteKey}
+                      sitekey={
+                        "6LdQnKYtAAAAAJkOhWSSnhScrzUBMtq-k_REKsc3"
+                      }
                       ref={recaptchaRef}
                     />
                   </div>

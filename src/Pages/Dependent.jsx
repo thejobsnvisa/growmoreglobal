@@ -87,8 +87,8 @@ const Dependent = () => {
           </p>
 
           {/* Banner Heading */}
-          <h1 className="mt-4 text-[38px] font-semibold leading-[1.1] text-[#669980] sm:mt-6 sm:text-[44px] md:mt-8 md:text-[52px] lg:mt-10 lg:text-[60px]">
-            Dependent
+          <h1 className="mt-4 text-[38px] w-[300px] lg:w-[500px] font-semibold leading-[1.1] text-[#669980] sm:mt-6 sm:text-[44px] md:mt-8 md:text-[52px] lg:mt-10 lg:text-[60px]">
+            Dependent Visa Consultants in Ahmedabad
           </h1>
         </div>
       </section>

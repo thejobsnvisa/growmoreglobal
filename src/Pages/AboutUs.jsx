@@ -2,9 +2,9 @@ import img from "../assets/img9.png";
 import aboutImage from "../assets/about-us.png";
 import n1 from "../assets/n1.png";
 import one from "../assets/one.png";
-import team1 from "../assets/team1.png";
-import team2 from "../assets/team2.png";
-import team3 from "../assets/team3.jpg";
+import team1 from "../assets/2.jpg";
+import team2 from "../assets/3.jpg";
+import team3 from "../assets/1.jpg";
 import QualityCommitment from "../Components/QualityCommitment";
 import { Helmet } from "react-helmet-async";
 

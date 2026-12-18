@@ -150,165 +150,79 @@ const Hero = () => {
   /* =========================================================
      FORM SUBMIT
      ========================================================= */
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    setStatusMessage({
-      type: "",
-      text: "",
-    });
+    const token = recaptchaRef.current?.getValue();
 
-    if (
-      !formData.name.trim() ||
-      !formData.email.trim() ||
-      !formData.phone.trim()
-    ) {
-      toast.error(
-        "Please fill in your name, email and contact number."
-      );
-      return;
-    }
-
-    if (
-      !formData.inquiry.trim() ||
-      !formData.country.trim()
-    ) {
-      toast.error(
-        "Please select an inquiry type and destination country."
-      );
-      return;
-    }
-
-    /* =======================================================
-       RECAPTCHA
-       ======================================================= */
-
-    const captchaToken = recaptchaRef.current
-      ? recaptchaRef.current.getValue()
-      : null;
-
-    if (recaptchaSiteKey && !captchaToken) {
+    if (!token) {
       toast.warn("Please verify the captcha");
       return;
     }
 
     setIsSubmitting(true);
+    setStatusMessage({ type: "", text: "" });
 
     try {
-      /* =====================================================
-         PHONE NUMBER
-         ===================================================== */
-
-      const callingCode =
-        getCountryCallingCode(
-          formData.phoneCountry
-        );
-
-      const fullPhoneNumber = formData.phone
-        ? `+${callingCode}${formData.phone.replace(
-            `+${callingCode}`,
-            ""
-          )}`
-        : "";
-
-      /* =====================================================
-         API PAYLOAD
-         ===================================================== */
+      const formEntries = new FormData(e.target);
+      const data = Object.fromEntries(formEntries.entries());
 
       const payload = {
-        name: formData.name,
-        email: formData.email,
-        phone: fullPhoneNumber,
-        visaType:
-          formData.inquiry || "General Inquiry",
-        message:
-          `[Destination Country: ${
-            formData.country || "Not Specified"
-          }] ${formData.comments}`.trim(),
-        captchaToken,
+        name: data.name,
+        email: data.email,
+        phone: formData.phone,
+        visaType: data.inquiry,
+        country: data.country,
+        message: data.comments,
+        captchaToken: token,
         source: "Website Hero Form",
       };
 
-      const apiBaseUrl =
-        "https://global-nine-orpin.vercel.app";
+      const BASE_URL = "https://growmore-one-eta.vercel.app";
 
-      const response = await fetch(
-        `${apiBaseUrl}/api/lead`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        }
-      );
+      const response = await fetch(`${BASE_URL}/api/lead`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
 
-      /* =====================================================
-         RESPONSE
-         ===================================================== */
+      const result = await response.json();
 
-      const responseText =
-        await response.text();
-
-      let result = {};
-
-      if (responseText.trim()) {
-        try {
-          result = JSON.parse(responseText);
-        } catch {
-          throw new Error(
-            "The server returned an invalid response. Please try again later."
-          );
-        }
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Submission failed");
       }
 
-      /* =====================================================
-         SUCCESS
-         ===================================================== */
-
-      if (response.ok && result.success) {
-        setFormData(initialFormData);
-        window.alert("Your request has been submitted successfully.");
-
-        if (recaptchaRef.current) {
-          recaptchaRef.current.reset();
-        }
-      } else {
-        const errorMsg =
-          result.message ||
-          result.error ||
-          `Server error: ${response.status}`;
-
-        toast.error(errorMsg);
-
-        setStatusMessage({
-          type: "error",
-          text: errorMsg,
+      // Send GA4 event only after successful API submission
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "form_submit", {
+          form_name: "Website Hero Form",
+          form_type: "lead_form",
+          visa_type: data.inquiry,
         });
-
-        throw new Error(errorMsg);
       }
-    } catch (err) {
-      console.error(
-        "Form Submission Error:",
-        err
-      );
-
-      const message =
-        err.message ||
-        "An error occurred while submitting your request. Please try again later.";
-
-      toast.error(message);
 
       setStatusMessage({
-        type: "error",
-        text: message,
+        type: "success",
+        text: "Thank you! Our team will contact you shortly.",
       });
+      alert("Thank you! Our team will contact you shortly.");
+
+      e.target.reset();
+      setFormData(initialFormData);
+      recaptchaRef.current?.reset();
+    } catch (error) {
+      setStatusMessage({
+        type: "error",
+        text: error.message,
+      });
+      alert(`Error: ${error.message}`);
     } finally {
       setIsSubmitting(false);
     }
   };
+
 
   return (
     <section className="w-full overflow-hidden">
@@ -1161,9 +1075,7 @@ const Hero = () => {
                     "
                   >
                     <ReCAPTCHA
-                      sitekey={
-                        "6LdQnKYtAAAAAJkOhWSSnhScrzUBMtq-k_REKsc3"
-                      }
+                      sitekey={recaptchaSiteKey}
                       ref={recaptchaRef}
                     />
                   </div>

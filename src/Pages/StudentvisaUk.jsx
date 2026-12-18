@@ -7,7 +7,7 @@ import RequirementsRight10 from "../Components/RequirementsRight10";
 import { Helmet } from "react-helmet-async";
 
 const StudentvisaUk = () => {
-   const url = "https://growmoreglobalvisa.com/services/student-visa/uk/";
+   const url = "https://growmoreglobalvisa.com/services/student-visa/united-kingdom/";
    const ogImage = "https://growmoreglobalvisa.com/assets/uk1-EMxr_ctX.png";
                       
      return (

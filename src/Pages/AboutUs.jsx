@@ -4,7 +4,7 @@ import n1 from "../assets/n1.png";
 import one from "../assets/one.png";
 import team1 from "../assets/team1.png";
 import team2 from "../assets/team2.png";
-import team3 from "../assets/team3.png";
+import team3 from "../assets/team3.jpg";
 import QualityCommitment from "../Components/QualityCommitment";
 import { Helmet } from "react-helmet-async";
 

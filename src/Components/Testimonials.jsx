@@ -5,71 +5,77 @@ import { FaArrowLeft, FaArrowRight } from "react-icons/fa6";
 
 const testimonials = [
    {
+    id: -3,
+    name: "Rudra Goswami",
+    visa: "Canada student Visa",
+    text: "Very happy to have received my Canada student visa for Fanshawe College’s Advanced Diploma in Cyber Security! My experience with Growmore Global Visa has been great. Shubham Sir, Prakash Sir, Rubina Ma’am and Juhi Ma’am were all very supportive and helpful throughout my journey. I truly appreciate their guidance and the efforts they put into my application. Thank you for being a part of this journey!"
+  },
+  {
     id: -2,
+    name: "Yadi Patel",
+    visa: "New Zealand student Visa",
+    text: "I recently got my New Zealand student visa approved for the University of Auckland, and I'm really happy with the experience! Rubina ma'am and Juhi were very supportive and guided me throughout the process, from documentation to answering all my queries. Thank you to the entire Growmore Global Visa team for making my journey so smooth. Highly recommended!",
+  },
+  {
+    id: -1,
     name: "Mayank Gandhi",
     visa: "SC500 - Dubai student visa",
     text: "I had a wonderful experience with this consultancy! The staff is extremely professional and supportive. They guided me very patiently and explained everything clearly, addressing all my doubts and concerns. Their excellent service and positive approach made the entire process smooth and stress-free. I am truly satisfied with their guidance and would highly recommend this consultancy to anyone looking for reliable and trustworthy assistance. Keep up the great work!",
   },
 
   {
-    id: -1,
+    id: 0,
     name: "Roschelle Atienza",
     visa: "SC500 - Australia student visa",
     text: "Today is a day I’ll always remember as my student visa has finally been granted! My heartfelt thanks to Growmore and especially Rubina for their outstanding support throughout my visa journey. Rubina’s patience, professionalism and constant guidance made process smooth and stress-free. I truly appreciate  Growmore team for their reliable support and commitment. I highly recommend Growmore to anyone seeking trustworthy and professional immigration guidance!",
   },
   {
-    id: 0,
+    id: 1,
     name: "Aarya Bhatt",
     visa: "United Kingdom student visa",
     text: "Hi, I’m Aarya. My UK student visa got approved in just 2 days, and I’ll be studying at the University of Greenwich! I met the Growmore team at an education expo, and that’s where my journey started. Dev Sir, Rubina Ma’am and Juhi Ma’am guided me throughout the university, interview and visa process. Everything went really smoothly, and now I’m super excited to start my new journey in the UK. Thank you, Growmore!",
   },
   {
-    id: 1,
+    id: 2,
     name: "Akash Upadhya",
     visa: "SC500 - Australia student dependent visa",
     text: "We are very happy that my student dependent 500 visa was approved with Growmore Global Visa. Rubina Hajimohmed was very helpful and guided us well through the process. She made sure all documents were correct and sent on time. The communication was great with regular updates. The whole process was easy and stress-free. We recommend Growmore Global Visa to anyone needing visa help.",
   },
   {
-    id: 2,
+    id: 3,
     name: "Hiya Bhatt",
     visa: "SC500 - Student Visa",
     text: "I am extremely thankful to Growmore Global Visa for helping me secure my Australian student visa smoothly, despite my case being slightly complex. The team provided clear guidance at every step, especially with documentation and SOP preparation. A special thanks to the Growmore Global Visa team for their continuous support and guidance throughout the process, even after admission.",
   },
   {
-    id: 3,
+    id: 4,
     name: "Shristi Timilsena",
     visa: "SC500- Australia Student Visa",
     text: "We are delighted that my husband’s student dependent visa was successfully granted with the help of Growmore Global Visa. Throughout the entire process, the team demonstrated professionalism, expertise, and unwavering support. TThanks to their expertise, the process was smooth and stress-free. We highly recommend Growmore Global Visa to anyone seeking reliable and efficient visa assistance.",
   },
   {
-    id: 4,
+    id: 5,
     name: "Mansi Pandya",
     visa: "SC500- Australia Student Visa",
     text: "Thank you to Growmore Global Visa for their prompt, genuine, and professional service. From the initial consultation and assessment, I felt confident I had the right guidance for my Australia journey. The team’s well-organised approach and strong preparation made the process smooth, and my student visa was approved incredibly quickly. I truly appreciate their dedication, transparency, and continuous support throughout.",
   },
   {
-    id: 5,
+    id: 6,
     name: "Prince Modi",
     visa: "SC500 - Australia student dependent visa",
     text: "I am extremely grateful to the entire team at Growmore Global Visa for their exceptional support and guidance throughout my visa process. A special thanks to Rubina Ma’am for her outstanding assistance support at every stage of the process. Ami Ma’am and Hiya Ma’am were also very professional, responsive, and helpful.I highly recommend Growmore Global Visa to anyone looking for trustworthy consultation services.",
   },
   {
-    id: 6,
+    id: 7,
     name: "Chirag Modi",
     visa: "Dubai student Visa",
     text: "I have had an wonderful experience with Growmore Global Visa. Especially Mr. Dev and team they were very helpful and informative throughout the process. And also kept me updated throughout the process and guided through each and every step. Will definitely recommend Growmore Global visa to others as well who are looking for smooth and hazzel-free process.Once again Thank you Growmore Global visa and team.",
   },
   {
-    id: 7,
+    id: 8,
     name: "Dhrumin Patel",
     visa: "SC500 - Australia student visa",
     text: "Amazing services. Excellent solutions with keeping customer’s interest at first before anything. Helping customer with all they can and understanding all the priorities and situations.",
-  },
-  {
-    id: 8,
-    name: "Student Visa",
-    visa: "SC600 VisitorVisa/SC500 - Student Visa",
-    text: "Grow More team is highly professional and very helpful. Special thanks to Kunal who really gave us the correct guidance and helped us to get the parents visa for our parents. I would highly recommend Kunal and his team for immigration services and to get your visa granted easily and without any hassle.",
   },
   {
     id: 9,

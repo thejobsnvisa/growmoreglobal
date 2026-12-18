@@ -3,194 +3,247 @@ const fs = require("fs");
 const path = require("path");
 
 (async () => {
-  let vite;
-
   try {
-    // Import Vite
-    const { createServer } = await import("vite");
+    // Load Vite environment variables
+    const { loadEnv } = await import("vite");
+    const { default: Papa } = await import("papaparse");
 
-    // Create Vite server to handle React, JSX and image imports
-    vite = await createServer({
-      configFile: path.resolve(process.cwd(), "vite.config.js"),
-      server: {
-        middlewareMode: true,
-      },
-      appType: "custom",
-    });
-
-    // Import blog and news data using Vite SSR loader
-    const blogsModule = await vite.ssrLoadModule(
-      "/src/data/blogsData.js"
-    );
-
-    const newsModule = await vite.ssrLoadModule(
-      "/src/data/newsData.js"
-    );
-
-    // Support named and default exports
-    const blogs =
-      blogsModule.blogs ??
-      blogsModule.default?.blogs ??
-      blogsModule.default ??
-      [];
-
-    const news =
-      newsModule.news ??
-      newsModule.default?.news ??
-      newsModule.default ??
-      [];
-
+    const env = loadEnv("production", process.cwd(), "VITE_");
+    const NEWS_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQujKq38yYT7wmfmeSwYrxrh_JzOrEXza6mOCyIr3WHdOOjiZMljU9iJgbNX-3YvBKnXJ37DWFm6uKf/pub?output=csv";
+    const BLOGS_SHEET_URL ="https://docs.google.com/spreadsheets/d/e/2PACX-1vREnKKwMJlMvmmvXmYn7WlVD3yhcU8DH52dwxtnidH0qPXnTbwYi2A0SriGbvR-Bg1cP_Wzx2U8g79r/pub?output=csv";
+  
+    const BASE_URL = "https://www.growmore.one";
     const distDir = path.join(process.cwd(), "dist");
 
     if (!fs.existsSync(path.join(distDir, "index.html"))) {
       throw new Error("dist/index.html not found. Run Vite build first.");
     }
 
-    // Your website URL
-    const SITE_URL = "https://growmoreglobalvisa.com";
+    if (!NEWS_SHEET_URL || !BLOGS_SHEET_URL) {
+      throw new Error(
+        "Missing VITE_NEWS_SHEET_URL or VITE_BLOGS_SHEET_URL in .env"
+      );
+    }
 
-    // Read the base Vite HTML
+    // Read base Vite HTML
     const template = fs.readFileSync(
       path.join(distDir, "index.html"),
       "utf8"
     );
 
-    // Escape HTML attributes
-    function escapeHtml(value = "") {
-      return String(value).replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[char]);
+    // Escape HTML metadata
+    const escapeHTML = (value = "") =>
+      String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+    // Normalize image URLs
+    const getImageUrl = (image) => {
+      if (!image) return "";
+
+      if (/^https?:\/\//i.test(image)) {
+        return image;
+      }
+
+      return `${BASE_URL}/${image.replace(/^\/+/, "")}`;
+    };
+
+    // Get Google Sheet field regardless of header capitalization
+    const getField = (row, field) => {
+      const key = Object.keys(row).find(
+        (item) => item.trim().toLowerCase() === field.toLowerCase()
+      );
+
+      return key ? String(row[key] ?? "").trim() : "";
+    };
+
+    // Fetch and parse Google Sheets CSV
+    async function fetchSheet(sheetURL, type) {
+      console.log(`Fetching ${type} data from Google Sheets...`);
+
+      const response = await fetch(sheetURL);
+
+      if (!response.ok) {
+        throw new Error(
+          `Failed to fetch ${type}: HTTP ${response.status}`
+        );
+      }
+
+      const csv = await response.text();
+
+      const result = Papa.parse(csv, {
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: (header) => header.trim(),
+      });
+
+      if (result.errors.length) {
+        console.warn(`${type} CSV parsing warnings:`, result.errors);
+      }
+
+      const formatted = result.data
+        .filter((row) => {
+          const slug = getField(row, "slug");
+          const title = getField(row, "title");
+          const status = getField(row, "status") || "published";
+
+          return (
+            slug &&
+            title &&
+            status.toLowerCase() === "published"
+          );
+        })
+        .map((row) => {
+          const title = getField(row, "title");
+
+          return {
+            id: Number(getField(row, "id")) || 0,
+            slug: getField(row, "slug"),
+            title,
+
+            metaTitle:
+              getField(row, "metaTitle") || title,
+
+            metaDescription:
+              getField(row, "metaDescription") || title,
+
+            image: getField(row, "image"),
+
+            content: getField(row, "content"),
+
+            date: getField(row, "date"),
+
+            category: getField(row, "category"),
+          };
+        })
+        .sort((a, b) => b.id - a.id);
+
+      console.log(`${formatted.length} published ${type} found.`);
+
+      return formatted;
     }
 
+    // Remove existing duplicate metadata
+    function removeExistingMeta(html) {
+      return html
+        .replace(/<title>[\s\S]*?<\/title>/gi, "")
+        .replace(/<meta\s+name=["']description["'][^>]*>/gi, "")
+        .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, "")
+        .replace(/<meta\s+property=["']og:[^>]*>/gi, "")
+        .replace(/<meta\s+name=["']twitter:[^>]*>/gi, "");
+    }
+
+    // Generate individual static article pages
     function createPage({
       route,
       title,
       description,
       image,
+      type,
     }) {
-      // Remove duplicate trailing slashes
-      const cleanRoute = route.replace(/\/+$/, "");
+      const slug = route.split("/").filter(Boolean).pop();
+
+      // Prevent unsafe directory names
+      if (!slug || slug === "." || slug === ".." || slug.includes("\\")) {
+        throw new Error(`Invalid route: ${route}`);
+      }
+
+      const cleanRoute = `/${route.split("/").filter(Boolean).join("/")}`;
 
       const pageDir = path.join(
         distDir,
-        cleanRoute.replace(/^\/+/, "")
+        ...cleanRoute.split("/").filter(Boolean)
       );
 
       fs.mkdirSync(pageDir, {
         recursive: true,
       });
 
-      // Generate image URL
-      let imageUrl = "";
+      const canonicalURL = `${BASE_URL}${cleanRoute}/`;
+      const imageUrl = getImageUrl(image);
 
-      if (image) {
-        imageUrl = image.startsWith("http")
-          ? image
-          : `${SITE_URL}${image.startsWith("/") ? "" : "/"}${image}`;
-      }
+      const safeTitle = escapeHTML(title);
+      const safeDescription = escapeHTML(description);
+      const safeImage = escapeHTML(imageUrl);
+      const safeCanonical = escapeHTML(canonicalURL);
 
-      const canonicalUrl = `${SITE_URL}${cleanRoute}/`;
+      let html = removeExistingMeta(template);
 
-      let html = template;
+      const metadata = `
+<title>${safeTitle}</title>
 
-      // ---------- TITLE ----------
-      html = html.replace(
-        /<title>.*?<\/title>/is,
-        `<title>${escapeHtml(title)}</title>`
-      );
+<meta name="description" content="${safeDescription}" />
 
-      // Add title if missing
-      if (!/<title>/i.test(html)) {
-        html = html.replace(
-          "</head>",
-          `<title>${escapeHtml(title)}</title></head>`
-        );
-      }
-
-      // ---------- META TAGS ----------
-      const meta = `
-<meta name="description" content="${escapeHtml(description)}" />
-
-<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+<link rel="canonical" href="${safeCanonical}" />
 
 <meta property="og:type" content="article" />
-<meta property="og:title" content="${escapeHtml(title)}" />
-<meta property="og:description" content="${escapeHtml(description)}" />
-${imageUrl ? `<meta property="og:image" content="${escapeHtml(imageUrl)}" />` : ""}
-<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+<meta property="og:title" content="${safeTitle}" />
+<meta property="og:description" content="${safeDescription}" />
+${imageUrl ? `<meta property="og:image" content="${safeImage}" />` : ""}
+${imageUrl ? `<meta property="og:image:width" content="1200" />` : ""}
+${imageUrl ? `<meta property="og:image:height" content="630" />` : ""}
+<meta property="og:url" content="${safeCanonical}" />
+<meta property="og:site_name" content="Growmore Immigration" />
 
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="${escapeHtml(title)}" />
-<meta name="twitter:description" content="${escapeHtml(description)}" />
-${imageUrl ? `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />` : ""}
+<meta name="twitter:card" content="${imageUrl ? "summary_large_image" : "summary"}" />
+<meta name="twitter:title" content="${safeTitle}" />
+<meta name="twitter:description" content="${safeDescription}" />
+${imageUrl ? `<meta name="twitter:image" content="${safeImage}" />` : ""}
+
 `;
 
-      // Insert metadata into head
       html = html.replace(
         "</head>",
-        `${meta}\n</head>`
+        `${metadata}</head>`
       );
 
-      // Save generated HTML
       fs.writeFileSync(
         path.join(pageDir, "index.html"),
         html,
         "utf8"
       );
 
-      console.log("Generated:", cleanRoute);
+      console.log(`Generated ${type}: ${cleanRoute}`);
     }
 
-    // ---------- INDIVIDUAL BLOG PAGES ----------
-    if (!Array.isArray(blogs)) {
-      throw new Error("Blogs data must be an array.");
-    }
+    // Fetch both data sources
+    const [news, blogs] = await Promise.all([
+      fetchSheet(NEWS_SHEET_URL, "news"),
+      fetchSheet(BLOGS_SHEET_URL, "blogs"),
+    ]);
 
+    // Generate individual blog pages
     blogs.forEach((blog) => {
-      if (!blog.slug) return;
-
       createPage({
         route: `/blogs/${blog.slug}`,
-        title: blog.metaTitle || blog.title,
-        description:
-          blog.metaDescription || blog.title || "",
+        title: blog.metaTitle,
+        description: blog.metaDescription,
         image: blog.image,
+        type: "blog",
       });
     });
 
-    // ---------- INDIVIDUAL NEWS PAGES ----------
-    if (!Array.isArray(news)) {
-      throw new Error("News data must be an array.");
-    }
-
+    // Generate individual news pages
     news.forEach((item) => {
-      if (!item.slug) return;
-
       createPage({
         route: `/news/${item.slug}`,
-        title: item.metaTitle || item.title,
-        description:
-          item.metaDescription || item.title || "",
+        title: item.metaTitle,
+        description: item.metaDescription,
         image: item.image,
+        type: "news",
       });
     });
 
-    console.log("-----------------------------------");
-    console.log("Static pages generated successfully!");
-    console.log("Total blogs:", blogs.length);
-    console.log("Total news:", news.length);
-    console.log("-----------------------------------");
+    console.log("--------------------------------");
+    console.log("STATIC PAGE GENERATION COMPLETE");
+    console.log(`Blogs generated: ${blogs.length}`);
+    console.log(`News generated: ${news.length}`);
+    console.log("--------------------------------");
 
   } catch (error) {
     console.error("Static page generation failed:", error);
-    process.exitCode = 1;
-  } finally {
-    if (vite) {
-      await vite.close();
-    }
+    process.exit(1);
   }
 })();

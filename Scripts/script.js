@@ -3,133 +3,196 @@ import { SitemapStream, streamToPromise } from "sitemap";
 import { writeFileSync, mkdirSync } from "fs";
 import path from "path";
 import process from "node:process";
-import { createServer } from "vite";
+import { fileURLToPath } from "url";
+import Papa from "papaparse";
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const rootDir = path.resolve(__dirname, "..");
+const BASE_URL = "https://www.growmore.one";
+
+    const NEWS_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQujKq38yYT7wmfmeSwYrxrh_JzOrEXza6mOCyIr3WHdOOjiZMljU9iJgbNX-3YvBKnXJ37DWFm6uKf/pub?output=csv";
+    const BLOGS_SHEET_URL ="https://docs.google.com/spreadsheets/d/e/2PACX-1vREnKKwMJlMvmmvXmYn7WlVD3yhcU8DH52dwxtnidH0qPXnTbwYi2A0SriGbvR-Bg1cP_Wzx2U8g79r/pub?output=csv";
+
+// Validate Google Sheets URLs
+if (!NEWS_SHEET_URL || !BLOGS_SHEET_URL) {
+  throw new Error(
+    "Missing VITE_NEWS_SHEET_URL or VITE_BLOGS_SHEET_URL in .env"
+  );
+}
+
+// Normalize Google Sheets column names
+const getField = (row, field) => {
+  const key = Object.keys(row).find(
+    (item) => item.trim().toLowerCase() === field.toLowerCase()
+  );
+
+  return key ? String(row[key] ?? "").trim() : "";
+};
+
+// Fetch published news and blogs
+async function fetchSheet(sheetURL, type) {
+  console.log(`Fetching ${type} from Google Sheets...`);
+
+  const response = await fetch(sheetURL);
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch ${type}: HTTP ${response.status}`
+    );
+  }
+
+  const csv = await response.text();
+
+  const result = Papa.parse(csv, {
+    header: true,
+    skipEmptyLines: true,
+    transformHeader: (header) => header.trim(),
+  });
+
+  if (result.errors.length) {
+    console.warn(`${type} CSV warnings:`, result.errors);
+  }
+
+  const articles = result.data
+    .filter((row) => {
+      const slug = getField(row, "slug");
+      const title = getField(row, "title");
+      const status = getField(row, "status") || "published";
+
+      return (
+        slug &&
+        title &&
+        status.toLowerCase() === "published"
+      );
+    })
+    .map((row) => ({
+      id: Number(getField(row, "id")) || 0,
+      slug: getField(row, "slug"),
+      title: getField(row, "title"),
+      date: getField(row, "date"),
+    }));
+
+  console.log(`${articles.length} published ${type} found.`);
+
+  return articles;
+}
+
+// Your existing static pages
+const staticPages = [
+  "/",
+  "/who-we-are/",
+  "/migrate-to-australia/",
+
+  // Services
+  "/our-services/individual/",
+  "/our-services/employers/",
+  "/our-services/student-visa/",
+  "/our-services/gsm-general-skilled-migration/",
+  "/our-services/dama/",
+  "/our-services/labour-agreement/",
+
+  // Tools
+  "/points-calculator/",
+
+  // Media
+  "/videos/",
+  "/news/",
+  "/blogs/",
+
+  // Contact
+  "/contact-us/",
+  "/book-consultation/",
+  "/brochures/",
+
+  // Policies
+  "/privacy-policy/",
+  "/terms-services/",
+  "/cancellation-and-refund-policy/",
+  "/artificial-intelligence-use-policy/",
+
+  // Checklists
+  "/checklist-for-dama/",
+  "/checklist-for-gsm-general-skilled-migration/",
+  "/checklist-for-labour-agreement/",
+
+  // Student
+  "/our-services/student-visa/student-visa-australia/",
+  "/our-services/student-visa/student-visa-dubai/",
+  "/our-services/student-visa/student-visa-uk/",
+
+  // Employer
+  "/our-services/employers/standard-business-sponsorship/",
+  "/our-services/employers/labour-agreement/",
+  "/our-services/employers/nomination-application/",
+  "/our-services/employers/regional-certifying-body-approval/",
+  "/our-services/employers/business-case-preparation/",
+  "/our-services/employers/training-plan/",
+  "/our-services/employers/labour-market-testing-lmt-for-sc494-and-sc482-visas/",
+
+  // Individual
+  "/our-services/individual/employer-sponsored-visa/",
+  "/our-services/individual/general-skilled-visa/",
+  "/our-services/individual/family-visa/",
+  "/our-services/individual/temporary-work-short-stay-visa/",
+  "/our-services/individual/global-talent-visa/",
+  "/our-services/individual/working-holiday-work-holiday-visa/",
+  "/our-services/individual/business-investor-visa/",
+  "/our-services/individual/refugee-visa/",
+  "/our-services/individual/visitor-evisitor-eta-visa/",
+  "/our-services/individual/student-guardian-visa/",
+];
+
+// Main sitemap generation
 async function generateSitemap() {
-  let vite;
-
   try {
-    // Initialize Vite to handle image imports in data files
-    vite = await createServer({
-      configFile: path.resolve(process.cwd(), "vite.config.js"),
-      server: {
-        middlewareMode: true,
-      },
-      appType: "custom",
-    });
+    // Fetch news and blogs simultaneously
+    const [news, blogs] = await Promise.all([
+      fetchSheet(NEWS_SHEET_URL, "news"),
+      fetchSheet(BLOGS_SHEET_URL, "blogs"),
+    ]);
 
-    // Import news and blogs using Vite SSR loader
-    const newsModule = await vite.ssrLoadModule(
-      "/src/data/newsData.js"
-    );
-
-    const blogsModule = await vite.ssrLoadModule(
-      "/src/data/blogsData.js"
-    );
-
-    const news =
-      newsModule.news ??
-      newsModule.default?.news ??
-      newsModule.default ??
-      [];
-
-    const blogs =
-      blogsModule.blogs ??
-      blogsModule.default?.blogs ??
-      blogsModule.default ??
-      [];
-
-    // Validate data
-    if (!Array.isArray(news) || !Array.isArray(blogs)) {
-      throw new Error("News or blogs data is not an array.");
-    }
-
-    // Initialize sitemap
     const sitemap = new SitemapStream({
-      hostname: "https://growmoreglobalvisa.com",
+      hostname: BASE_URL,
     });
 
-    /* Static Pages */
-    const staticPages = [
-      "/",
-      "/about-us/",
-      "/services/work-visa/",
-      "/services/migration-visa/",
-      "/services/dependent-visa/",
-      "/services/visitor-visa/",
-      "/services/student-visa/",
-      "/latest-update/videos/",
-      "/latest-update/news/",
-      "/latest-update/blogs/",
-      "/english-test/",
-      "/english-test/ielts/",
-      "/english-test/pte/",
-      "/english-test/toefl/",
-      "/english-test/duolingo/",
-      "/english-test/cambridge-c1-advanced/",
-      "/english-test/languagecert-academic/",
-      "/contact-us/",
-      "/brochures/",
-      "/migration-assessment/points-calculator-australia/",
-      "/services/student-visa/australia/",
-      "/services/student-visa/dubai/",
-      "/services/student-visa/france/",
-      "/services/student-visa/germany/",
-      "/services/student-visa/singapore/",
-      "/services/student-visa/georgia/",
-      "/services/student-visa/russia/",
-      "/services/student-visa/new-zealand/",
-      "/services/student-visa/canada/",
-      "/services/student-visa/usa/",
-      "/services/student-visa/united-kingdom/",
-      "/services/student-visa/europe/",
-      "/migration-assessment/points-calculator-canada/",
-      "/terms-services/",
-      "/privacy-policy/",
-      "/cancellation-and-refund-policy/",
-      "/aritificial-intelligence-use-policy/",
-    ];
+    // Avoid duplicate URLs
+    const urls = new Set();
 
-    /* Add Static Pages */
-    staticPages.forEach((url) => {
+    function addUrl(url, priority = 0.7, changefreq = "weekly") {
+      if (urls.has(url)) return;
+
+      urls.add(url);
+
       sitemap.write({
         url,
-        changefreq: "daily",
-        priority: 0.1,
+        changefreq,
+        priority,
       });
+    }
+
+    // Add static pages
+    staticPages.forEach((url) => {
+      addUrl(url, 0.7, "weekly");
     });
 
-    /* Dynamic News Pages */
+    // Add dynamic news pages
     news.forEach((article) => {
-      if (!article.slug) return;
-
-      sitemap.write({
-        url: `/news/${article.slug}/`,
-        changefreq: "daily",
-        priority: 0.1,
-      });
+      addUrl(`/news/${article.slug}/`, 0.7, "weekly");
     });
 
-    /* Dynamic Blog Pages */
+    // Add dynamic blog pages
     blogs.forEach((blog) => {
-      if (!blog.slug) return;
-
-      sitemap.write({
-        url: `/blogs/${blog.slug}/`,
-        changefreq: "daily",
-        priority: 0.1,
-      });
+      addUrl(`/blogs/${blog.slug}/`, 0.7, "weekly");
     });
 
-    // Finish sitemap stream
     sitemap.end();
 
-    // Generate sitemap XML
     const data = await streamToPromise(sitemap);
-    const sitemapXml = data.toString();
 
-    // Save sitemap in public folder
-    const publicDir = path.resolve(process.cwd(), "public");
+    // Save sitemap to public folder
+    const publicDir = path.join(rootDir, "public");
 
     mkdirSync(publicDir, {
       recursive: true,
@@ -137,46 +200,21 @@ async function generateSitemap() {
 
     writeFileSync(
       path.join(publicDir, "sitemap.xml"),
-      sitemapXml,
+      data.toString(),
       "utf8"
     );
 
-    // Save sitemap in dist folder for deployment
-    const distDir = path.resolve(process.cwd(), "dist");
-
-    mkdirSync(distDir, {
-      recursive: true,
-    });
-
-    writeFileSync(
-      path.join(distDir, "sitemap.xml"),
-      sitemapXml,
-      "utf8"
-    );
-
-    // Calculate total URLs
-    const totalUrls =
-      staticPages.length + news.length + blogs.length;
-
-    console.log("-----------------------------------");
-    console.log("✅ sitemap.xml generated successfully!");
-    console.log("Static pages:", staticPages.length);
-    console.log("News pages:", news.length);
-    console.log("Blog pages:", blogs.length);
-    console.log("Total URLs:", totalUrls);
-    console.log("Public location: public/sitemap.xml");
-    console.log("Build location: dist/sitemap.xml");
-    console.log("-----------------------------------");
+    console.log("--------------------------------");
+    console.log("SITEMAP GENERATED SUCCESSFULLY");
+    console.log(`Static pages: ${staticPages.length}`);
+    console.log(`News pages: ${news.length}`);
+    console.log(`Blog pages: ${blogs.length}`);
+    console.log(`Total unique URLs: ${urls.size}`);
+    console.log("--------------------------------");
 
   } catch (error) {
-    console.error("❌ Sitemap generation failed:", error);
-    process.exitCode = 1;
-
-  } finally {
-    // Close Vite server
-    if (vite) {
-      await vite.close();
-    }
+    console.error("Sitemap generation failed:", error);
+    process.exit(1);
   }
 }
 

@@ -15,6 +15,7 @@ jobs:
   web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       # Get latest code
@@ -45,14 +46,13 @@ jobs:
       - name: Verify Generated HTML
         run: |
           echo "Checking generated HTML files..."
-          find dist -name "index.html" -type f
           test -f dist/index.html
+          find dist -name "index.html" -type f
 
       # Verify SEO Pages
       - name: Verify Static SEO Pages
         run: |
           echo "Checking static SEO pages..."
-
           test -f dist/index.html
 
           if [ -d dist/blogs ]; then
@@ -72,10 +72,16 @@ jobs:
           server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
-          local-dir: ./dist/
+
           protocol: ftp
           port: 21
+          security: loose
+          timeout: 190000
+
+          local-dir: ./dist/
+          server-dir: /public_html/
+
+          log-level: verbose
 
       # Deployment completed
       - name: Deployment Success

@@ -86,7 +86,7 @@ const Footer = () => {
                 <li><a href="/terms-services" className="hover:text-white transition-colors">Terms &amp; Services</a></li>
                 <li><a href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</a></li>
                 <li><a href="/cancellation-and-refund-policy" className="hover:text-white transition-colors">Cancellation &amp; Refund</a></li>
-                <li><a href="/aritificial-intelligence-use-policy" className="hover:text-white transition-colors">AI Use Policy</a></li>
+                <li><a href="/Artificial-intelligence-use-policy" className="hover:text-white transition-colors">AI Use Policy</a></li>
               </ul>
             </div>
           </div>

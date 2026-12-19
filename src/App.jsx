@@ -106,7 +106,7 @@ function App() {
         <Route path="/terms-services/" element={<Terms/>}/>
         <Route path="/privacy-policy/" element={<Policy/>}/>
         <Route path="/cancellation-and-refund-policy/" element={<Refund/>}/>
-        <Route path="/aritificial-intelligence-use-policy/" element={<AI/>}/>
+        <Route path="/artificial-intelligence-use-policy/" element={<AI/>}/>
       </Routes>
       {/* <elevenlabs-convai
         agent-id="agent_5301m9chrsqtfha9770akjetzgy8"

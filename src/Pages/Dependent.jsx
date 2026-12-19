@@ -83,7 +83,7 @@ const Dependent = () => {
           <p className="mb-2 text-[14px] sm:text-[16px] md:text-[17px] lg:text-[18px]">
             <span className="text-sky-500">Home &gt; </span>
             <span className="text-sky-500">Services &gt; </span>
-            <span className="text-cyan-800 font-medium">Dependent</span>
+            <span className="text-cyan-800 font-medium">Dependent Visa</span>
           </p>
 
           {/* Banner Heading */}

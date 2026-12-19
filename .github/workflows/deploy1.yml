@@ -22,18 +22,22 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Get Latest Code
+      # 1. Checkout repository
+      - name: Checkout Latest Code
         uses: actions/checkout@v4
 
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
+      # 4. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -42,29 +46,41 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      - name: Verify Generated HTML
+      # 5. Verify build output
+      - name: Verify Build Output
         run: |
-          echo "Checking generated HTML files..."
-          test -f dist/index.html
-          find dist -name "index.html" -type f
-          echo "HTML verification completed."
+          echo "Checking production build..."
 
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: dist/index.html not found!"
+            exit 1
+          fi
+
+          echo "Production build generated successfully."
+
+          echo "Generated HTML files:"
+          find dist -name "index.html" -type f
+
+      # 6. Verify SEO pages
       - name: Verify SEO Pages
         run: |
-          echo "Checking static SEO pages..."
+          echo "Checking SEO pages..."
 
           test -f dist/index.html
 
           if [ -d dist/blogs ]; then
+            echo "Blog pages:"
             find dist/blogs -name "index.html" -type f
           fi
 
           if [ -d dist/news ]; then
+            echo "News pages:"
             find dist/news -name "index.html" -type f
           fi
 
           echo "SEO verification completed."
 
+      # 7. Deploy to Hostinger
       - name: Deploy to Hostinger
         id: ftp-deploy
         continue-on-error: true
@@ -81,7 +97,8 @@ jobs:
           server-dir: /public_html/
           log-level: verbose
 
-      - name: Retry FTP Deployment
+      # 8. Retry deployment if first attempt fails
+      - name: Retry Hostinger FTP Deployment
         id: ftp-retry
         if: steps.ftp-deploy.outcome == 'failure'
         continue-on-error: true
@@ -98,16 +115,29 @@ jobs:
           server-dir: /public_html/
           log-level: verbose
 
-      - name: Verify FTP Deployment
+      # 9. Verify deployment result
+      - name: Verify Deployment
         if: always()
+        env:
+          FTP_FIRST: ${{ steps.ftp-deploy.outcome }}
+          FTP_RETRY: ${{ steps.ftp-retry.outcome }}
         run: |
-          if [[ "${{ steps.ftp-deploy.outcome }}" != "success" && "${{ steps.ftp-retry.outcome }}" != "success" ]]; then
-            echo "FTP deployment failed after retry."
+          echo "First deployment: $FTP_FIRST"
+          echo "Retry deployment: $FTP_RETRY"
+
+          if [[ "$FTP_FIRST" != "success" && "$FTP_RETRY" != "success" ]]; then
+            echo "ERROR: Hostinger FTP deployment failed."
             exit 1
           fi
 
-          echo "FTP deployment successful!"
+          echo "Hostinger FTP deployment completed successfully."
 
+      # 10. Final success
       - name: Deployment Success
         if: success()
-        run: echo "Website successfully deployed to Hostinger!"
+        run: |
+          echo "=================================="
+          echo "Website deployed successfully!"
+          echo "Hosting: Hostinger"
+          echo "Directory: /public_html/"
+          echo "=================================="

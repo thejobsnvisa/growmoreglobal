@@ -46,93 +46,75 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Verify build output
+      # 5. Verify production build
       - name: Verify Build Output
         run: |
-          echo "Checking production build..."
-
           if [ ! -f dist/index.html ]; then
-            echo "ERROR: dist/index.html not found!"
+            echo "ERROR: dist/index.html not found"
             exit 1
           fi
 
-          echo "Production build generated successfully."
+          echo "Build generated successfully."
+          du -sh dist
+          find dist -maxdepth 2 -type f | head -50
 
-          echo "Generated HTML files:"
-          find dist -name "index.html" -type f
-
-      # 6. Verify SEO pages
-      - name: Verify SEO Pages
-        run: |
-          echo "Checking SEO pages..."
-
-          test -f dist/index.html
-
-          if [ -d dist/blogs ]; then
-            echo "Blog pages:"
-            find dist/blogs -name "index.html" -type f
-          fi
-
-          if [ -d dist/news ]; then
-            echo "News pages:"
-            find dist/news -name "index.html" -type f
-          fi
-
-          echo "SEO verification completed."
-
-      # 7. Deploy to Hostinger
-      - name: Deploy to Hostinger
-        id: ftp-deploy
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: 145.223.17.63
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          security: loose
-          timeout: 300000
-          local-dir: ./dist/
-          server-dir: /public_html/
-          log-level: verbose
-
-      # 8. Retry deployment if first attempt fails
-      - name: Retry Hostinger FTP Deployment
-        id: ftp-retry
-        if: steps.ftp-deploy.outcome == 'failure'
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: 145.223.17.63
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          security: loose
-          timeout: 300000
-          local-dir: ./dist/
-          server-dir: /public_html/
-          log-level: verbose
-
-      # 9. Verify deployment result
-      - name: Verify Deployment
-        if: always()
+      # 6. Check FTP credentials without exposing them
+      - name: Validate FTP Configuration
         env:
-          FTP_FIRST: ${{ steps.ftp-deploy.outcome }}
-          FTP_RETRY: ${{ steps.ftp-retry.outcome }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          echo "First deployment: $FTP_FIRST"
-          echo "Retry deployment: $FTP_RETRY"
-
-          if [[ "$FTP_FIRST" != "success" && "$FTP_RETRY" != "success" ]]; then
-            echo "ERROR: Hostinger FTP deployment failed."
+          if [ -z "$FTP_SERVER" ]; then
+            echo "ERROR: FTP_SERVER secret is missing"
             exit 1
           fi
 
-          echo "Hostinger FTP deployment completed successfully."
+          if [ -z "$FTP_USERNAME" ]; then
+            echo "ERROR: FTP_USERNAME secret is missing"
+            exit 1
+          fi
 
-      # 10. Final success
+          if [ -z "$FTP_PASSWORD" ]; then
+            echo "ERROR: FTP_PASSWORD secret is missing"
+            exit 1
+          fi
+
+          echo "FTP configuration secrets are present."
+
+      # 7. Check FTP server connectivity
+      - name: Test FTP Connection
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          echo "Testing FTP connection..."
+
+          if nc -zv -w 15 "$FTP_SERVER" 21; then
+            echo "FTP port 21 is reachable."
+          else
+            echo "ERROR: Cannot connect to FTP port 21."
+            exit 1
+          fi
+
+      # 8. Deploy to Hostinger
+      - name: Deploy to Hostinger
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+
+          protocol: ftp
+          port: 21
+          security: loose
+          timeout: 300000
+
+          local-dir: ./dist/
+          server-dir: /public_html/
+
+          log-level: verbose
+
+      # 9. Deployment completed
       - name: Deployment Success
         if: success()
         run: |

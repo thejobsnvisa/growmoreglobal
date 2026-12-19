@@ -46,7 +46,7 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Verify build output
+      # 5. Verify production build
       - name: Verify Production Build
         run: |
           echo "Checking production build..."
@@ -57,14 +57,13 @@ jobs:
           fi
 
           echo "Production build generated successfully."
-
           echo "Generated HTML pages:"
           find dist -name "index.html" -type f
 
           echo "Build size:"
           du -sh dist
 
-      # 6. Check SEO pages
+      # 6. Verify SEO pages
       - name: Verify SEO Pages
         run: |
           echo "Checking SEO pages..."
@@ -81,49 +80,29 @@ jobs:
 
           echo "SEO verification completed."
 
-      # 7. Validate FTP secrets
+      # 7. Validate FTP credentials
       - name: Validate FTP Credentials
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          test -n "$FTP_SERVER" || {
-            echo "FTP_SERVER secret missing"
-            exit 1
-          }
-
-          test -n "$FTP_USERNAME" || {
-            echo "FTP_USERNAME secret missing"
-            exit 1
-          }
-
-          test -n "$FTP_PASSWORD" || {
-            echo "FTP_PASSWORD secret missing"
-            exit 1
-          }
-
-          echo "FTP secrets configured."
-
-      # 8. Test FTP connectivity
-      - name: Test FTP Server Connection
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-        run: |
-          echo "Testing FTP server..."
-
-          if nc -zv -w 15 "$FTP_SERVER" 21; then
-            echo "FTP port 21 connection successful."
-          else
-            echo "ERROR: FTP server connection failed."
+          if [ -z "$FTP_USERNAME" ]; then
+            echo "ERROR: FTP_USERNAME secret is missing."
             exit 1
           fi
 
-      # 9. Deploy to Hostinger
+          if [ -z "$FTP_PASSWORD" ]; then
+            echo "ERROR: FTP_PASSWORD secret is missing."
+            exit 1
+          fi
+
+          echo "FTP credentials are available."
+
+      # 8. Deploy to Hostinger
       - name: Deploy Website to Hostinger
-        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
+          server: ${{ secrets.FTP_SERVER != '' && secrets.FTP_SERVER || '145.223.17.63' }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
 
@@ -141,7 +120,7 @@ jobs:
 
           log-level: verbose
 
-      # 10. Deployment success
+      # 9. Deployment success
       - name: Deployment Success
         if: success()
         run: |

@@ -1,15 +1,17 @@
-
 name: Deploy React App to Hostinger via FTP
 
 on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: hostinger-deployment
+  cancel-in-progress: false
 
 jobs:
   web-deploy:
@@ -31,6 +33,16 @@ jobs:
       # Install dependencies
       - name: Install Dependencies
         run: npm ci
+
+      # Free port 45678 if a prior/stray process is holding it
+      - name: Ensure react-snap Port Is Free
+        run: |
+          set -euo pipefail
+          if command -v fuser >/dev/null 2>&1; then
+            sudo fuser -k 45678/tcp || true
+          elif command -v ss >/dev/null 2>&1; then
+            ss -tulpn | grep ':45678 ' || true
+          fi
 
       # Build React Application
       - name: Build React App
@@ -65,17 +77,29 @@ jobs:
 
           echo "Static SEO verification completed."
 
-      # Deploy to Hostinger via FTP
+      # Deploy to Hostinger via lftp (matches jailed /public_html root at ./)
       - name: Deploy to Hostinger
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: 145.223.17.63
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
-          local-dir: ./dist/
-          protocol: ftp
-          port: 21
+        env:
+          FTP_SERVER: 145.223.17.63
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y lftp
+          lftp << EOF
+            set ssl:verify-certificate no
+            set ftp:ssl-force yes
+            set ftp:ssl-protect-data yes
+            set ftp:passive-mode yes
+            set net:max-retries 10
+            set net:reconnect-interval-base 5
+            set net:reconnect-interval-multiplier 1
+            set net:timeout 60
+            open -u "$FTP_USERNAME","$FTP_PASSWORD" "ftps://$FTP_SERVER"
+            mirror -R --only-newer --verbose --parallel=1 ./dist/ ./
+            put -O ./ ./dist/index.html
+            bye
+          EOF
 
       # Deployment completed
       - name: Deployment Success

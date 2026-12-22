@@ -317,6 +317,27 @@ const Hero = () => {
             transform: translate3d(30px, 110vh, 0) rotate(360deg);
           }
         }
+
+        .hero-snow {
+          position: absolute;
+          top: -30px;
+          border-radius: 9999px;
+          background: rgba(255, 255, 255, 0.95);
+          box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+          animation: hero-snowfall linear infinite;
+          will-change: transform;
+        }
+
+        .hero-snow-bank {
+          position: absolute;
+          bottom: -32px;
+          left: -5%;
+          width: 110%;
+          height: 70px;
+          border-radius: 50% 50% 0 0;
+          background: radial-gradient(ellipse at top, rgba(255, 255, 255, 0.98), rgba(224, 247, 255, 0.78) 70%, rgba(190, 227, 237, 0.45));
+          box-shadow: 0 -8px 24px rgba(255, 255, 255, 0.55);
+        }
       `}</style>
 
       <div
@@ -325,7 +346,7 @@ const Hero = () => {
       >
         {Array.from({ length: 35 }, (_, index) => (
           <span
-            key={index}
+            key={`flake-${index}`}
             className="hero-snowflake"
             style={{
               left: `${(index * 37) % 100}%`,
@@ -338,6 +359,23 @@ const Hero = () => {
             ❄
           </span>
         ))}
+
+        {Array.from({ length: 55 }, (_, index) => (
+          <span
+            key={`snow-${index}`}
+            className="hero-snow"
+            style={{
+              left: `${(index * 53) % 100}%`,
+              width: `${2 + (index % 4)}px`,
+              height: `${2 + (index % 4)}px`,
+              opacity: 0.45 + (index % 5) * 0.1,
+              animationDelay: `-${(index * 0.29) % 10}s`,
+              animationDuration: `${5 + (index % 8) * 0.65}s`,
+            }}
+          />
+        ))}
+
+        <span className="hero-snow-bank" />
       </div>
 
       <div

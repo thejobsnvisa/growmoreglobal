@@ -40,45 +40,6 @@
   <link rel="shortcut icon" type="image/svg+xml" href="/Logo.svg?v=3" />
   <link rel="apple-touch-icon" href="/Logo.svg?v=3" />
 
-  <!-- Google Tag Manager + Google Analytics 4 -->
-  <!-- Skip analytics during prerendering -->
-  <script>
-    (function () {
-      var isPrerendering = /ReactSnap|HeadlessChrome/i.test(navigator.userAgent);
-      if (isPrerendering) return;
-
-      window.dataLayer = window.dataLayer || [];
-      window.gtag = function () {
-        window.dataLayer.push(arguments);
-      };
-
-      // Google Tag Manager
-      (function (w, d, s, l, i) {
-        w[l].push({
-          "gtm.start": new Date().getTime(),
-          event: "gtm.js"
-        });
-        var f = d.getElementsByTagName(s)[0];
-        var j = d.createElement(s);
-        var dl = l !== "dataLayer" ? "&l=" + l : "";
-        j.async = true;
-        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
-        f.parentNode.insertBefore(j, f);
-      })(window, document, "script", "dataLayer", "GTM-5XP4GMDV");
-
-      // // Google Analytics 4 (single script load)
-      // var gaScript = document.createElement("script");
-      // gaScript.async = true;
-      // gaScript.src = "https://www.googletagmanager.com/gtag/js?id=G-3DV6ZX6W9M";
-      // document.head.appendChild(gaScript);
-
-      // window.gtag("js", new Date());
-      // window.gtag("config", "G-3DV6ZX6W9M");
-      // // Uncomment below ONLY if you also intentionally track a second property:
-      // // window.gtag("config", "G-QEBJ97D85D", { send_page_view: false });
-    })();
-  </script>
-
   <!-- SPA Redirect Handling -->
   <script>
     (function (l) {
@@ -99,43 +60,9 @@
       }
     })(window.location);
   </script>
-
-  <!-- LocalBusiness Structured Data -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "name": "Growmore Global Visa",
-    "url": "https://growmoreglobalvisa.com/",
-    "telephone": "0387643334",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "313/101 Overton Road",
-      "addressLocality": "Williams Landing",
-      "addressRegion": "VIC",
-      "postalCode": "3027",
-      "addressCountry": "AU"
-    },
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": "4.8",
-      "reviewCount": "171"
-    }
-  }
-  </script>
 </head>
 
 <body>
-  <!-- Google Tag Manager (noscript) -->
-  <noscript>
-    <iframe
-      src="https://www.googletagmanager.com/ns.html?id=GTM-5XP4GMDV"
-      height="0"
-      width="0"
-      style="display:none;visibility:hidden">
-    </iframe>
-  </noscript>
-
   <div id="root"></div>
 
   <!-- React Application -->

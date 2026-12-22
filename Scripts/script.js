@@ -79,69 +79,59 @@ async function fetchSheet(sheetURL, type) {
   return articles;
 }
 
-// Your existing static pages
+// Static routes from App.jsx
 const staticPages = [
   "/",
-  "/who-we-are/",
-  "/migrate-to-australia/",
+  "/about-us/",
 
   // Services
-  "/our-services/individual/",
-  "/our-services/employers/",
-  "/our-services/student-visa/",
-  "/our-services/gsm-general-skilled-migration/",
-  "/our-services/dama/",
-  "/our-services/labour-agreement/",
+  "/services/work-visa/",
+  "/services/migration-visa/",
+  "/services/dependent-visa/",
+  "/services/visitor-visa/",
+  "/services/student-visa/",
 
-  // Tools
-  "/points-calculator/",
+  // Latest updates
+  "/latest-update/videos/",
+  "/latest-update/news/",
+  "/latest-update/blogs/",
 
-  // Media
-  "/videos/",
-  "/news/",
-  "/blogs/",
+  // English tests
+  "/english-test/",
+  "/english-test/ielts/",
+  "/english-test/pte/",
+  "/english-test/toefl/",
+  "/english-test/duolingo/",
+  "/english-test/cambridge-c1-advanced/",
+  "/english-test/languagecert-academic/",
 
-  // Contact
+  // Contact and brochures
   "/contact-us/",
-  "/book-consultation/",
   "/brochures/",
 
+  // Migration assessment
+  "/migration-assessment/points-calculator-australia/",
+  "/migration-assessment/points-calculator-canada/",
+
+  // Student visas
+  "/services/student-visa/australia/",
+  "/services/student-visa/dubai/",
+  "/services/student-visa/france/",
+  "/services/student-visa/germany/",
+  "/services/student-visa/singapore/",
+  "/services/student-visa/georgia/",
+  "/services/student-visa/russia/",
+  "/services/student-visa/new-zealand/",
+  "/services/student-visa/canada/",
+  "/services/student-visa/usa/",
+  "/services/student-visa/united-kingdom/",
+  "/services/student-visa/europe/",
+
   // Policies
-  "/privacy-policy/",
   "/terms-services/",
+  "/privacy-policy/",
   "/cancellation-and-refund-policy/",
   "/artificial-intelligence-use-policy/",
-
-  // Checklists
-  "/checklist-for-dama/",
-  "/checklist-for-gsm-general-skilled-migration/",
-  "/checklist-for-labour-agreement/",
-
-  // Student
-  "/our-services/student-visa/student-visa-australia/",
-  "/our-services/student-visa/student-visa-dubai/",
-  "/our-services/student-visa/student-visa-uk/",
-
-  // Employer
-  "/our-services/employers/standard-business-sponsorship/",
-  "/our-services/employers/labour-agreement/",
-  "/our-services/employers/nomination-application/",
-  "/our-services/employers/regional-certifying-body-approval/",
-  "/our-services/employers/business-case-preparation/",
-  "/our-services/employers/training-plan/",
-  "/our-services/employers/labour-market-testing-lmt-for-sc494-and-sc482-visas/",
-
-  // Individual
-  "/our-services/individual/employer-sponsored-visa/",
-  "/our-services/individual/general-skilled-visa/",
-  "/our-services/individual/family-visa/",
-  "/our-services/individual/temporary-work-short-stay-visa/",
-  "/our-services/individual/global-talent-visa/",
-  "/our-services/individual/working-holiday-work-holiday-visa/",
-  "/our-services/individual/business-investor-visa/",
-  "/our-services/individual/refugee-visa/",
-  "/our-services/individual/visitor-evisitor-eta-visa/",
-  "/our-services/individual/student-guardian-visa/",
 ];
 
 // Main sitemap generation

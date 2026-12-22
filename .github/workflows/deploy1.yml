@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
@@ -16,33 +15,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  web-deploy:
-    name: Build and Deploy to Hostinger
+  deploy:
+    name: Build and Deploy Latest Commit
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout repository
-      - name: Checkout Latest Code
+      - name: Checkout Latest Commit
         uses: actions/checkout@v4
+        with:
+          ref: main
 
-      # 2. Setup Node.js
+      - name: Show Commit Information
+        run: |
+          echo "Branch: $GITHUB_REF"
+          echo "Latest commit: $GITHUB_SHA"
+          git log -1 --oneline
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Clean previous build
-      - name: Clean Previous Build
-        run: rm -rf dist
-
-      # 5. Build React application
-      - name: Build React Application
+      - name: Build Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -50,102 +49,67 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 6. Verify build
-      - name: Verify Production Build
+      - name: Verify Build and Create Commit Marker
         run: |
           set -e
 
-          if [ ! -f dist/index.html ]; then
-            echo "ERROR: dist/index.html missing"
-            exit 1
-          fi
+          test -f dist/index.html
 
-          echo "Production build successful."
+          echo "Commit: $GITHUB_SHA" > dist/deploy-info.txt
+          echo "Build time: $(date -u)" >> dist/deploy-info.txt
 
-          find dist -name "index.html" -type f
+          echo "Build files:"
+          ls -lah dist/
 
-          du -sh dist
+          echo "Deployment marker:"
+          cat dist/deploy-info.txt
 
-      # 7. Verify FTP credentials
-      - name: Validate FTP Credentials
-        env:
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          test -n "$FTP_USERNAME"
-          test -n "$FTP_PASSWORD"
-
-          echo "Credentials are configured."
-
-      # 8. Test Hostinger FTP and SFTP ports
-      - name: Test Hostinger Connection
-        run: |
-          echo "Testing Hostinger: 145.223.17.63"
-
-          FTP_STATUS="false"
-          SFTP_STATUS="false"
-
-          if timeout 15 bash -c \
-            "echo > /dev/tcp/145.223.17.63/21" 2>/dev/null; then
-            FTP_STATUS="true"
-            echo "FTP port 21 is reachable."
-          else
-            echo "FTP port 21 is unavailable."
-          fi
-
-          if timeout 15 bash -c \
-            "echo > /dev/tcp/145.223.17.63/65002" 2>/dev/null; then
-            SFTP_STATUS="true"
-            echo "SFTP port 65002 is reachable."
-          else
-            echo "SFTP port 65002 is unavailable."
-          fi
-
-          echo "FTP_STATUS=$FTP_STATUS" >> "$GITHUB_ENV"
-          echo "SFTP_STATUS=$SFTP_STATUS" >> "$GITHUB_ENV"
-
-          if [ "$FTP_STATUS" = "false" ] && \
-             [ "$SFTP_STATUS" = "false" ]; then
-            echo "ERROR: Neither FTP nor SFTP port is reachable."
-            exit 1
-          fi
-
-      # 9. Deploy using FTP when port 21 is available
-      - name: Deploy Website Using FTP
-        if: env.FTP_STATUS == 'true'
+      - name: Deploy Files to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-
           protocol: ftp
           port: 21
           security: loose
           timeout: 300000
 
           local-dir: ./dist/
+
+          # IMPORTANT: Replace with your actual website document root.
           server-dir: /public_html/
+
+          # New state filename forces a fresh initial sync.
+          state-name: .growmore-deploy-state.json
 
           dangerous-clean-slate: false
           log-level: verbose
 
-      # 10. Explain SFTP requirement
-      - name: SFTP Configuration Required
-        if: env.FTP_STATUS == 'false' && env.SFTP_STATUS == 'true'
+      - name: Verify Latest Commit on Live Website
         run: |
-          echo "SFTP port 65002 is reachable."
-          echo "The FTP action does not support SFTP."
-          echo "Configure an SFTP-compatible deployment action."
-          exit 1
+          set -e
 
-      # 11. Deployment success
-      - name: Deployment Success
+          echo "Checking live deployment..."
+
+          EXPECTED="$GITHUB_SHA"
+
+          curl -fsS \
+            "https://growmoreglobalvisa.com/deploy-info.txt?check=$GITHUB_RUN_ID" \
+            -o live-deploy-info.txt
+
+          cat live-deploy-info.txt
+
+          if grep -Fq "$EXPECTED" live-deploy-info.txt; then
+            echo "SUCCESS: Latest commit is live."
+          else
+            echo "ERROR: Live website has an older commit."
+            echo "Expected: $EXPECTED"
+            exit 1
+          fi
+
+      - name: Deployment Complete
         if: success()
         run: |
-          echo "===================================="
-          echo "DEPLOYMENT SUCCESSFUL"
-          echo "Domain: https://growmoreglobalvisa.com"
-          echo "Server: 145.223.17.63"
-          echo "Commit: $GITHUB_SHA"
-          echo "===================================="
+          echo "Latest commit successfully verified on live website."
+          echo "https://growmoreglobalvisa.com"

@@ -161,7 +161,7 @@ const Navbar = () => {
             src={logo}
             alt="Logo"
             className="
-              h-[54px]
+              h-[56px]
               w-[180px]
               sm:h-[60px]
               sm:w-[180px]

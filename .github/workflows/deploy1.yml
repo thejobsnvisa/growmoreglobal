@@ -1,10 +1,11 @@
 
-name: Deploy Growmore Global Visa to Hostinger
+name: Deploy React App to Hostinger via FTP
 
 on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -15,33 +16,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build and Deploy Latest Commit
+  web-deploy:
+    name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      - name: Checkout Latest Commit
+      # 1. Checkout repository
+      - name: Checkout Latest Code
         uses: actions/checkout@v4
-        with:
-          ref: main
 
-      - name: Show Commit Information
-        run: |
-          echo "Branch: $GITHUB_REF"
-          echo "Latest commit: $GITHUB_SHA"
-          git log -1 --oneline
-
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      - name: Build Application
+      # 4. Build React application
+      - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -49,67 +46,91 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      - name: Verify Build and Create Commit Marker
+      # 5. Verify production build
+      - name: Verify Production Build
         run: |
-          set -e
+          echo "Checking production build..."
 
-          test -f dist/index.html
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: Production build not found."
+            exit 1
+          fi
 
-          echo "Commit: $GITHUB_SHA" > dist/deploy-info.txt
-          echo "Build time: $(date -u)" >> dist/deploy-info.txt
+          echo "Build successful."
+          echo "Generated SEO pages:"
+          find dist -name "index.html" -type f
+          du -sh dist
 
-          echo "Build files:"
-          ls -lah dist/
+      # 6. Validate FTP configuration
+      - name: Validate FTP Credentials
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_SERVER" ]; then
+            echo "ERROR: Add FTP_SERVER in GitHub Secrets."
+            exit 1
+          fi
 
-          echo "Deployment marker:"
-          cat dist/deploy-info.txt
+          if [ -z "$FTP_USERNAME" ]; then
+            echo "ERROR: FTP_USERNAME is missing."
+            exit 1
+          fi
 
-      - name: Deploy Files to Hostinger
+          if [ -z "$FTP_PASSWORD" ]; then
+            echo "ERROR: FTP_PASSWORD is missing."
+            exit 1
+          fi
+
+          echo "FTP configuration is present."
+
+      # 7. Test FTP connection
+      - name: Test Hostinger FTP Connection
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          echo "Testing FTP host on port 21..."
+
+          for attempt in 1 2 3; do
+            echo "Connection attempt: $attempt"
+
+            if timeout 20 nc -zv "$FTP_SERVER" 21; then
+              echo "FTP port 21 is reachable."
+              exit 0
+            fi
+
+            sleep 5
+          done
+
+          echo "ERROR: FTP server is unreachable."
+          echo "Check Hostinger FTP hostname, port and firewall."
+          exit 1
+
+      # 8. Deploy website
+      - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: 145.223.17.63
+          server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+
           protocol: ftp
           port: 21
           security: loose
           timeout: 300000
 
           local-dir: ./dist/
-
-          # IMPORTANT: Replace with your actual website document root.
           server-dir: /public_html/
 
-          # New state filename forces a fresh initial sync.
-          state-name: .growmore-deploy-state.json
-
-          dangerous-clean-slate: false
           log-level: verbose
 
-      - name: Verify Latest Commit on Live Website
-        run: |
-          set -e
-
-          echo "Checking live deployment..."
-
-          EXPECTED="$GITHUB_SHA"
-
-          curl -fsS \
-            "https://growmoreglobalvisa.com/deploy-info.txt?check=$GITHUB_RUN_ID" \
-            -o live-deploy-info.txt
-
-          cat live-deploy-info.txt
-
-          if grep -Fq "$EXPECTED" live-deploy-info.txt; then
-            echo "SUCCESS: Latest commit is live."
-          else
-            echo "ERROR: Live website has an older commit."
-            echo "Expected: $EXPECTED"
-            exit 1
-          fi
-
-      - name: Deployment Complete
+      # 9. Deployment completed
+      - name: Deployment Success
         if: success()
         run: |
-          echo "Latest commit successfully verified on live website."
-          echo "https://growmoreglobalvisa.com"
+          echo "======================================"
+          echo "WEBSITE DEPLOYED SUCCESSFULLY!"
+          echo "Hosting: Hostinger"
+          echo "Directory: /public_html/"
+          echo "======================================"

@@ -1,3 +1,4 @@
+
 name: Deploy React App to Hostinger via FTP
 
 on:
@@ -20,21 +21,18 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # Get latest code
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Setup Node.js
       - name: Setup Node.js
-      with:
-        node-version: 22
-        cache: npm
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # Build React Application
       - name: Build React App
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -43,15 +41,56 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # Verify generated HTML
       - name: Verify Generated HTML
+        shell: bash
         run: |
+          set -e
           echo "Checking generated HTML files..."
-          test -f dist/index.html
-          test -f dist/privacy-policy/index.html
-          find dist -name "index.html" -type f
 
-      # Test FTP connectivity
+          required_files=(
+            "dist/index.html"
+            "dist/about-us/index.html"
+            "dist/services/work-visa/index.html"
+            "dist/services/migration-visa/index.html"
+            "dist/services/dependent-visa/index.html"
+            "dist/services/visitor-visa/index.html"
+            "dist/services/student-visa/index.html"
+            "dist/latest-update/videos/index.html"
+            "dist/latest-update/news/index.html"
+            "dist/latest-update/blogs/index.html"
+            "dist/english-test/index.html"
+            "dist/english-test/ielts/index.html"
+            "dist/english-test/pte/index.html"
+            "dist/english-test/toefl/index.html"
+            "dist/contact-us/index.html"
+            "dist/brochures/index.html"
+            "dist/migration-assessment/points-calculator-australia/index.html"
+            "dist/migration-assessment/points-calculator-canada/index.html"
+            "dist/terms-services/index.html"
+            "dist/privacy-policy/index.html"
+            "dist/cancellation-and-refund-policy/index.html"
+            "dist/artificial-intelligence-use-policy/index.html"
+          )
+
+          for file in "${required_files[@]}"; do
+            if [ ! -f "$file" ]; then
+              echo "ERROR: Missing generated file: $file"
+              exit 1
+            fi
+            echo "Verified: $file"
+          done
+
+          echo "All required HTML files verified."
+
+      - name: Verify Sitemap
+        shell: bash
+        run: |
+          if [ ! -f dist/sitemap.xml ]; then
+            echo "ERROR: dist/sitemap.xml not found"
+            exit 1
+          fi
+          echo "Sitemap verified successfully."
+
       - name: Check FTP Connection
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -59,7 +98,6 @@ jobs:
           echo "Testing FTP server connectivity..."
           nc -vz -w 10 "$FTP_SERVER" 21
 
-      # Deploy to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -73,6 +111,5 @@ jobs:
           local-dir: ./dist/
           server-dir: ${{ secrets.FTP_SERVER_DIR }}/
 
-      # Deployment completed
       - name: Deployment Success
         run: echo "Website successfully deployed!"

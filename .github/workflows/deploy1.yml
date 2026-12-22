@@ -48,43 +48,64 @@ jobs:
 
       # 5. Verify production build
       - name: Verify Production Build
+        shell: bash
         run: |
+          set -e
+
           echo "Checking production build..."
 
           if [ ! -f dist/index.html ]; then
-            echo "ERROR: Production build not found."
+            echo "ERROR: dist/index.html not found."
             exit 1
           fi
 
-          echo "Build successful."
-          echo "Generated SEO pages:"
+          echo "Main HTML file verified."
+
+          echo "Checking generated HTML pages..."
           find dist -name "index.html" -type f
+
+          echo "Checking sitemap..."
+
+          if [ ! -f dist/sitemap.xml ]; then
+            echo "ERROR: dist/sitemap.xml not found."
+            exit 1
+          fi
+
+          echo "Sitemap verified."
+
+          echo "Build verification completed successfully."
           du -sh dist
 
-      # 6. Validate FTP configuration
+      # 6. Validate FTP credentials
       - name: Validate FTP Credentials
         env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        shell: bash
         run: |
-        
+          if [ -z "$FTP_SERVER" ]; then
+            echo "ERROR: FTP_SERVER secret is missing."
+            exit 1
+          fi
 
           if [ -z "$FTP_USERNAME" ]; then
-            echo "ERROR: FTP_USERNAME is missing."
+            echo "ERROR: FTP_USERNAME secret is missing."
             exit 1
           fi
 
           if [ -z "$FTP_PASSWORD" ]; then
-            echo "ERROR: FTP_PASSWORD is missing."
+            echo "ERROR: FTP_PASSWORD secret is missing."
             exit 1
           fi
 
-          echo "FTP configuration is present."
+          echo "FTP credentials are configured."
 
       # 7. Test FTP connection
       - name: Test Hostinger FTP Connection
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        shell: bash
         run: |
           echo "Testing FTP host on port 21..."
 
@@ -92,7 +113,7 @@ jobs:
             echo "Connection attempt: $attempt"
 
             if timeout 20 nc -zv "$FTP_SERVER" 21; then
-              echo "FTP port 21 is reachable."
+              echo "FTP connection successful."
               exit 0
             fi
 
@@ -100,10 +121,10 @@ jobs:
           done
 
           echo "ERROR: FTP server is unreachable."
-          echo "Check Hostinger FTP hostname, port and firewall."
+          echo "Check your Hostinger FTP hostname and port."
           exit 1
 
-      # 8. Deploy website
+      # 8. Deploy website to Hostinger
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

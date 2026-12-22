@@ -1,5 +1,5 @@
 
-name: Deploy React App to Hostinger via FTP
+name: Deploy Growmore Global Visa to Hostinger
 
 on:
   push:
@@ -17,12 +17,12 @@ concurrency:
 
 jobs:
   web-deploy:
-    name: Build and Deploy to Hostinger
+    name: Build and Deploy Website
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest code
+      # 1. Checkout latest repository
       - name: Checkout Latest Code
         uses: actions/checkout@v4
 
@@ -37,7 +37,7 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Clean previous build
+      # 4. Clean old build
       - name: Clean Previous Build
         run: rm -rf dist
 
@@ -53,16 +53,13 @@ jobs:
       # 6. Verify production build
       - name: Verify Production Build
         run: |
-          echo "Checking production build..."
+          set -e
 
-          if [ ! -f dist/index.html ]; then
-            echo "ERROR: dist/index.html not found."
-            exit 1
-          fi
+          test -f dist/index.html
 
-          echo "Build successful."
+          echo "Production build verified."
 
-          echo "Generated SEO pages:"
+          echo "Generated pages:"
           find dist -name "index.html" -type f
 
           echo "Build size:"
@@ -75,42 +72,30 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          test -n "$FTP_SERVER" || {
-            echo "ERROR: FTP_SERVER is missing."
-            exit 1
-          }
+          set -e
 
-          test -n "$FTP_USERNAME" || {
-            echo "ERROR: FTP_USERNAME is missing."
-            exit 1
-          }
+          test -n "$FTP_SERVER"
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
 
-          test -n "$FTP_PASSWORD" || {
-            echo "ERROR: FTP_PASSWORD is missing."
-            exit 1
-          }
-
-          echo "FTP credentials are configured."
+          echo "FTP credentials verified."
 
       # 8. Test FTP connection
-      - name: Test Hostinger FTP Connection
+      - name: Test FTP Connection
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
         run: |
-          echo "Testing FTP connection..."
-
           for attempt in 1 2 3; do
-            echo "Attempt $attempt"
-
-            if timeout 20 nc -zv "$FTP_SERVER" 21; then
-              echo "FTP port is reachable."
+            if timeout 20 nc -z "$FTP_SERVER" 21; then
+              echo "FTP connection successful."
               exit 0
             fi
 
+            echo "Retrying FTP connection..."
             sleep 5
           done
 
-          echo "ERROR: FTP connection failed."
+          echo "FTP connection failed."
           exit 1
 
       # 9. Deploy website to Hostinger
@@ -129,29 +114,33 @@ jobs:
           local-dir: ./dist/
           server-dir: /public_html/
 
-          # Preserve existing files not present in dist
+          state-name: .ftp-deploy-sync-state.json
+
           dangerous-clean-slate: false
+
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
 
           log-level: verbose
 
-      # 10. Deployment success
+      # 10. Verify deployment workflow
       - name: Deployment Success
         if: success()
         run: |
-          echo "=========================================="
-          echo "WEBSITE DEPLOYED SUCCESSFULLY!"
-          echo "Hosting: Hostinger"
+          echo "======================================"
+          echo "DEPLOYMENT SUCCESSFUL"
+          echo "Domain: https://growmoreglobalvisa.com"
           echo "Branch: $GITHUB_REF_NAME"
           echo "Commit: $GITHUB_SHA"
-          echo "Directory: /public_html/"
-          echo "=========================================="
+          echo "FTP Directory: /public_html/"
+          echo "======================================"
 
       # 11. Deployment failure
       - name: Deployment Failed
         if: failure()
         run: |
-          echo "=========================================="
-          echo "DEPLOYMENT FAILED!"
-          echo "Check the previous workflow logs."
+          echo "DEPLOYMENT FAILED"
+          echo "Check the FTP deployment logs."
           echo "Commit: $GITHUB_SHA"
-          echo "=========================================="

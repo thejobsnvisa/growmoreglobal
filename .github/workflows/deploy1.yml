@@ -1,5 +1,5 @@
 
-name: Deploy React App to Hostinger via FTP
+name: Deploy Growmore Global Visa to Hostinger
 
 on:
   push:
@@ -11,29 +11,38 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: hostinger-deployment
+  cancel-in-progress: false
+
 jobs:
   web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      # Get latest code
-      - name: Get latest code
+      # 1. Checkout repository
+      - name: Checkout Latest Code
         uses: actions/checkout@v4
 
-      # Setup Node.js
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # Install dependencies
+      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # Build React Application
-      - name: Build React App
+      # 4. Clean previous build
+      - name: Clean Previous Build
+        run: rm -rf dist
+
+      # 5. Build React application
+      - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -41,42 +50,102 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # Verify Generated HTML
-      - name: Verify Generated HTML
+      # 6. Verify build
+      - name: Verify Production Build
         run: |
-          echo "Checking generated HTML files..."
+          set -e
+
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: dist/index.html missing"
+            exit 1
+          fi
+
+          echo "Production build successful."
+
           find dist -name "index.html" -type f
-          test -f dist/index.html
 
-      # Verify SEO Pages
-      - name: Verify Static SEO Pages
+          du -sh dist
+
+      # 7. Verify FTP credentials
+      - name: Validate FTP Credentials
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          echo "Checking static SEO pages..."
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
 
-          test -f dist/index.html
+          echo "Credentials are configured."
 
-          if [ -d dist/blogs ]; then
-            find dist/blogs -name "index.html" -type f
+      # 8. Test Hostinger FTP and SFTP ports
+      - name: Test Hostinger Connection
+        run: |
+          echo "Testing Hostinger: 145.223.17.63"
+
+          FTP_STATUS="false"
+          SFTP_STATUS="false"
+
+          if timeout 15 bash -c \
+            "echo > /dev/tcp/145.223.17.63/21" 2>/dev/null; then
+            FTP_STATUS="true"
+            echo "FTP port 21 is reachable."
+          else
+            echo "FTP port 21 is unavailable."
           fi
 
-          if [ -d dist/news ]; then
-            find dist/news -name "index.html" -type f
+          if timeout 15 bash -c \
+            "echo > /dev/tcp/145.223.17.63/65002" 2>/dev/null; then
+            SFTP_STATUS="true"
+            echo "SFTP port 65002 is reachable."
+          else
+            echo "SFTP port 65002 is unavailable."
           fi
 
-          echo "Static SEO verification completed."
+          echo "FTP_STATUS=$FTP_STATUS" >> "$GITHUB_ENV"
+          echo "SFTP_STATUS=$SFTP_STATUS" >> "$GITHUB_ENV"
 
-      # Deploy to Hostinger via FTP
-      - name: Deploy to Hostinger
+          if [ "$FTP_STATUS" = "false" ] && \
+             [ "$SFTP_STATUS" = "false" ]; then
+            echo "ERROR: Neither FTP nor SFTP port is reachable."
+            exit 1
+          fi
+
+      # 9. Deploy using FTP when port 21 is available
+      - name: Deploy Website Using FTP
+        if: env.FTP_STATUS == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
-          local-dir: ./dist/
+
           protocol: ftp
           port: 21
+          security: loose
+          timeout: 300000
 
-      # Deployment completed
+          local-dir: ./dist/
+          server-dir: /public_html/
+
+          dangerous-clean-slate: false
+          log-level: verbose
+
+      # 10. Explain SFTP requirement
+      - name: SFTP Configuration Required
+        if: env.FTP_STATUS == 'false' && env.SFTP_STATUS == 'true'
+        run: |
+          echo "SFTP port 65002 is reachable."
+          echo "The FTP action does not support SFTP."
+          echo "Configure an SFTP-compatible deployment action."
+          exit 1
+
+      # 11. Deployment success
       - name: Deployment Success
-        run: echo "Website successfully deployed to Hostinger!"
+        if: success()
+        run: |
+          echo "===================================="
+          echo "DEPLOYMENT SUCCESSFUL"
+          echo "Domain: https://growmoreglobalvisa.com"
+          echo "Server: 145.223.17.63"
+          echo "Commit: $GITHUB_SHA"
+          echo "===================================="

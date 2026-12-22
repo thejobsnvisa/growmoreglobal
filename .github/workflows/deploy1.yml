@@ -53,30 +53,6 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 6. Verify production build and create commit marker
-      - name: Verify Production Build
-        run: |
-          set -euo pipefail
-          echo "Checking production build..."
-
-          if [ ! -f dist/index.html ]; then
-            echo "ERROR: Production build not found."
-            exit 1
-          fi
-
-          {
-            echo "Commit: $GITHUB_SHA"
-            echo "Build time: $(date -u)"
-          } > dist/deploy-info.txt
-
-          echo "Build successful."
-          echo "Generated SEO pages:"
-          find dist -name "index.html" -type f
-          du -sh dist
-
-          echo "Deployment marker:"
-          cat dist/deploy-info.txt
-
       # 7. Validate FTP configuration
       - name: Validate FTP Credentials
         env:

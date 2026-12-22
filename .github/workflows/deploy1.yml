@@ -1,5 +1,5 @@
 
-name: Deploy Growmore Global Visa to Hostinger
+name: Deploy React App to Hostinger via FTP
 
 on:
   push:
@@ -11,38 +11,29 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: hostinger-deployment
-  cancel-in-progress: false
-
 jobs:
   web-deploy:
-    name: Build and Deploy Website
+    name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest repository
-      - name: Checkout Latest Code
+      # Get latest code
+      - name: Get latest code
         uses: actions/checkout@v4
 
-      # 2. Setup Node.js
+      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 3. Install dependencies
+      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Clean old build
-      - name: Clean Previous Build
-        run: rm -rf dist
-
-      # 5. Build React application
-      - name: Build React Application
+      # Build React Application
+      - name: Build React App
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -50,97 +41,42 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 6. Verify production build
-      - name: Verify Production Build
+      # Verify Generated HTML
+      - name: Verify Generated HTML
         run: |
-          set -e
+          echo "Checking generated HTML files..."
+          find dist -name "index.html" -type f
+          test -f dist/index.html
+
+      # Verify SEO Pages
+      - name: Verify Static SEO Pages
+        run: |
+          echo "Checking static SEO pages..."
 
           test -f dist/index.html
 
-          echo "Production build verified."
+          if [ -d dist/blogs ]; then
+            find dist/blogs -name "index.html" -type f
+          fi
 
-          echo "Generated pages:"
-          find dist -name "index.html" -type f
+          if [ -d dist/news ]; then
+            find dist/news -name "index.html" -type f
+          fi
 
-          echo "Build size:"
-          du -sh dist
+          echo "Static SEO verification completed."
 
-      # 7. Validate FTP credentials
-      - name: Validate FTP Credentials
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          set -e
-
-          test -n "$FTP_SERVER"
-          test -n "$FTP_USERNAME"
-          test -n "$FTP_PASSWORD"
-
-          echo "FTP credentials verified."
-
-      # 8. Test FTP connection
-      - name: Test FTP Connection
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 20 nc -z "$FTP_SERVER" 21; then
-              echo "FTP connection successful."
-              exit 0
-            fi
-
-            echo "Retrying FTP connection..."
-            sleep 5
-          done
-
-          echo "FTP connection failed."
-          exit 1
-
-      # 9. Deploy website to Hostinger
-      - name: Deploy Website to Hostinger
+      # Deploy to Hostinger via FTP
+      - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
+          server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-
+          server-dir: /
+          local-dir: ./dist/
           protocol: ftp
           port: 21
-          security: loose
-          timeout: 300000
 
-          local-dir: ./dist/
-          server-dir: /public_html/
-
-          state-name: .ftp-deploy-sync-state.json
-
-          dangerous-clean-slate: false
-
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-
-          log-level: verbose
-
-      # 10. Verify deployment workflow
+      # Deployment completed
       - name: Deployment Success
-        if: success()
-        run: |
-          echo "======================================"
-          echo "DEPLOYMENT SUCCESSFUL"
-          echo "Domain: https://growmoreglobalvisa.com"
-          echo "Branch: $GITHUB_REF_NAME"
-          echo "Commit: $GITHUB_SHA"
-          echo "FTP Directory: /public_html/"
-          echo "======================================"
-
-      # 11. Deployment failure
-      - name: Deployment Failed
-        if: failure()
-        run: |
-          echo "DEPLOYMENT FAILED"
-          echo "Check the FTP deployment logs."
-          echo "Commit: $GITHUB_SHA"
+        run: echo "Website successfully deployed to Hostinger!"

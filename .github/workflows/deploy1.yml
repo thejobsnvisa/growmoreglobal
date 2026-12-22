@@ -1,11 +1,9 @@
-
 name: Deploy React App to Hostinger via FTP
 
 on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
@@ -22,22 +20,31 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout repository
+      # 1. Checkout latest commit on main
       - name: Checkout Latest Code
         uses: actions/checkout@v4
+        with:
+          ref: main
 
-      # 2. Setup Node.js
+      # 2. Log commit info
+      - name: Show Commit Information
+        run: |
+          echo "Branch: $GITHUB_REF"
+          echo "Latest commit: $GITHUB_SHA"
+          git log -1 --oneline
+
+      # 3. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 3. Install dependencies
+      # 4. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Build React application
+      # 5. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -46,9 +53,10 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Verify production build
+      # 6. Verify production build and create commit marker
       - name: Verify Production Build
         run: |
+          set -euo pipefail
           echo "Checking production build..."
 
           if [ ! -f dist/index.html ]; then
@@ -56,12 +64,20 @@ jobs:
             exit 1
           fi
 
+          {
+            echo "Commit: $GITHUB_SHA"
+            echo "Build time: $(date -u)"
+          } > dist/deploy-info.txt
+
           echo "Build successful."
           echo "Generated SEO pages:"
           find dist -name "index.html" -type f
           du -sh dist
 
-      # 6. Validate FTP configuration
+          echo "Deployment marker:"
+          cat dist/deploy-info.txt
+
+      # 7. Validate FTP configuration
       - name: Validate FTP Credentials
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -85,7 +101,7 @@ jobs:
 
           echo "FTP configuration is present."
 
-      # 7. Test FTP connection
+      # 8. Test FTP connection
       - name: Test Hostinger FTP Connection
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -107,30 +123,63 @@ jobs:
           echo "Check Hostinger FTP hostname, port and firewall."
           exit 1
 
-      # 8. Deploy website
+      # 9. Deploy website
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-
           protocol: ftp
           port: 21
           security: loose
           timeout: 300000
-
           local-dir: ./dist/
-          server-dir: /public_html/
-
+          server-dir: /domains/growmoreglobalvisa.com/public_html/
+          state-name: .growmore-deploy-state-v2.json
+          dangerous-clean-slate: false
           log-level: verbose
 
-      # 9. Deployment completed
+      # 10. Verify latest commit is live
+      - name: Verify Latest Commit on Live Website
+        run: |
+          set -euo pipefail
+
+          EXPECTED="$GITHUB_SHA"
+          URL="https://growmoreglobalvisa.com/deploy-info.txt?check=${GITHUB_RUN_ID}"
+
+          echo "Checking live deployment at: $URL"
+
+          for attempt in 1 2 3 4 5; do
+            curl -fsSL -D headers.txt "$URL" -o live-deploy-info.txt
+
+            echo "--- Attempt $attempt headers ---"
+            grep -iE '^(HTTP/|content-type:|x-litespeed-cache:|cache-control:|location:)' headers.txt || true
+
+            echo "--- Attempt $attempt body ---"
+            head -c 500 live-deploy-info.txt
+            echo ""
+
+            if grep -Fq "Commit: $EXPECTED" live-deploy-info.txt; then
+              echo "SUCCESS: Latest commit is live."
+              exit 0
+            fi
+
+            echo "Not matching yet, waiting 5s..."
+            sleep 5
+          done
+
+          echo "ERROR: Live website has an older commit or returned HTML (SPA fallback)."
+          echo "Expected: $EXPECTED"
+          exit 1
+
+      # 11. Deployment completed
       - name: Deployment Success
         if: success()
         run: |
           echo "======================================"
           echo "WEBSITE DEPLOYED SUCCESSFULLY!"
+          echo "Commit: $GITHUB_SHA"
           echo "Hosting: Hostinger"
-          echo "Directory: /public_html/"
+          echo "Directory: /domains/growmoreglobalvisa.com/public_html/"
           echo "======================================"

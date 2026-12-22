@@ -3,36 +3,19 @@
 
 <head>
   <meta charset="UTF-8" />
-
-  <!-- Google Analytics 4 -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-QEBJ97D85D"></script>
-
-  <script>
-    window.dataLayer = window.dataLayer || [];
-
-    function gtag() {
-      dataLayer.push(arguments);
-    }
-
-    gtag('js', new Date());
-
-    gtag('config', 'G-QEBJ97D85D', {
-      send_page_view: false
-    });
-  </script>
-
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Study Abroad &amp; Visa Consultant in Ahmedabad | Growmore</title>
 
   <!-- SEO -->
   <meta name="robots"
-    content="INDEX, FOLLOW, MAX-IMAGE-PREVIEW:LARGE, MAX-SNIPPET:-1, MAX-VIDEO-PREVIEW:-1" />
+    content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="author" content="Riddhi Upadhyay" />
   <meta name="theme-color" content="#042325" />
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
   <link
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
@@ -45,64 +28,54 @@
     media="print"
     onload="this.media='all'"
   />
+  <noscript>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+  </noscript>
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/Logo.svg?v=3" />
   <link rel="shortcut icon" type="image/svg+xml" href="/Logo.svg?v=3" />
   <link rel="apple-touch-icon" href="/Logo.svg?v=3" />
 
-  <!-- Google Tag Manager + Google Analytics -->
-  <!-- Skip analytics during React Snap prerendering -->
+  <!-- Google Tag Manager + Google Analytics 4 -->
+  <!-- Skip analytics during prerendering -->
   <script>
     (function () {
-      var isPrerendering =
-        /ReactSnap|HeadlessChrome/i.test(navigator.userAgent);
+      var isPrerendering = /ReactSnap|HeadlessChrome/i.test(navigator.userAgent);
+      if (isPrerendering) return;
 
-      if (isPrerendering) {
-        return;
-      }
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () {
+        window.dataLayer.push(arguments);
+      };
 
       // Google Tag Manager
       (function (w, d, s, l, i) {
-        w[l] = w[l] || [];
-
         w[l].push({
           "gtm.start": new Date().getTime(),
           event: "gtm.js"
         });
-
         var f = d.getElementsByTagName(s)[0];
         var j = d.createElement(s);
         var dl = l !== "dataLayer" ? "&l=" + l : "";
-
         j.async = true;
-        j.src =
-          "https://www.googletagmanager.com/gtm.js?id=" +
-          i +
-          dl;
-
+        j.src = "https://www.googletagmanager.com/gtm.js?id=" + i + dl;
         f.parentNode.insertBefore(j, f);
       })(window, document, "script", "dataLayer", "GTM-5XP4GMDV");
 
-      // Google Analytics
+      // Google Analytics 4 (single script load)
       var gaScript = document.createElement("script");
-
       gaScript.async = true;
-      gaScript.src =
-        "https://www.googletagmanager.com/gtag/js?id=G-3DV6ZX6W9M";
-
+      gaScript.src = "https://www.googletagmanager.com/gtag/js?id=G-3DV6ZX6W9M";
       document.head.appendChild(gaScript);
 
-      window.dataLayer = window.dataLayer || [];
-
-      function gtag() {
-        window.dataLayer.push(arguments);
-      }
-
-      window.gtag = gtag;
-
-      gtag("js", new Date());
-      gtag("config", "G-3DV6ZX6W9M");
+      window.gtag("js", new Date());
+      window.gtag("config", "G-3DV6ZX6W9M");
+      // Uncomment below ONLY if you also intentionally track a second property:
+      // window.gtag("config", "G-QEBJ97D85D", { send_page_view: false });
     })();
   </script>
 
@@ -132,8 +105,8 @@
   {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
-    "name": "GrowMore Global Visa",
-    "url": "https://www.growmoreglobalvisa.com/",
+    "name": "Growmore Global Visa",
+    "url": "https://growmoreglobalvisa.com/",
     "telephone": "0387643334",
     "address": {
       "@type": "PostalAddress",
@@ -150,11 +123,9 @@
     }
   }
   </script>
-
 </head>
 
 <body>
-
   <!-- Google Tag Manager (noscript) -->
   <noscript>
     <iframe
@@ -165,25 +136,10 @@
     </iframe>
   </noscript>
 
-  <div id="root">
-
-    <!-- Initial SEO Content -->
-    <header style="display:none;">
-      <h1>Growmore Global Visa</h1>
-    </header>
-
-    <main style="display:none;">
-      <p>
-        Growmore Global Visa services for Australian study,
-        migration, and all visa applications.
-      </p>
-    </main>
-
-  </div>
+  <div id="root"></div>
 
   <!-- React Application -->
   <script type="module" src="/src/main.jsx"></script>
-
 </body>
 
 </html>

@@ -5,20 +5,24 @@ on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: hostinger-deployment
+  cancel-in-progress: false
+
 jobs:
   web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       # Get latest code
-      - name: Get latest code
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       # Setup Node.js
@@ -41,42 +45,36 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # Verify Generated HTML
+      # Verify generated HTML
       - name: Verify Generated HTML
         run: |
           echo "Checking generated HTML files..."
+          test -f dist/index.html
+          test -f dist/data-security-policy/index.html
           find dist -name "index.html" -type f
-          test -f dist/index.html
 
-      # Verify SEO Pages
-      - name: Verify Static SEO Pages
+      # Test FTP connectivity
+      - name: Check FTP Connection
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
         run: |
-          echo "Checking static SEO pages..."
+          echo "Testing FTP server connectivity..."
+          nc -vz -w 10 "$FTP_SERVER" 21
 
-          test -f dist/index.html
-
-          if [ -d dist/blogs ]; then
-            find dist/blogs -name "index.html" -type f
-          fi
-
-          if [ -d dist/news ]; then
-            find dist/news -name "index.html" -type f
-          fi
-
-          echo "Static SEO verification completed."
-
-      # Deploy to Hostinger via FTP
+      # Deploy to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: 145.223.17.63
+          server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
-          local-dir: ./dist/
           protocol: ftp
           port: 21
+          timeout: 120000
+          security: loose
+          local-dir: ./dist/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}/
 
       # Deployment completed
       - name: Deployment Success
-        run: echo "Website successfully deployed to Hostinger!"
+        run: echo "Website successfully deployed!"

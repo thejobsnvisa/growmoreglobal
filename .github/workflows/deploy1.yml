@@ -1,5 +1,5 @@
 
-name: Deploy React App to Hostinger via FTP
+name: Deploy Growmore Global Visa to Hostinger
 
 on:
   push:
@@ -37,7 +37,11 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Build React application
+      # 4. Clean previous build
+      - name: Clean Previous Build
+        run: rm -rf dist
+
+      # 5. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -46,72 +50,72 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Verify production build
+      # 6. Verify build
       - name: Verify Production Build
         run: |
-          echo "Checking production build..."
+          set -e
 
           if [ ! -f dist/index.html ]; then
-            echo "ERROR: Production build not found."
+            echo "ERROR: dist/index.html missing"
             exit 1
           fi
 
-          echo "Build successful."
-          echo "Generated SEO pages:"
+          echo "Production build successful."
+
           find dist -name "index.html" -type f
+
           du -sh dist
 
-      # 6. Validate FTP configuration
+      # 7. Verify FTP credentials
       - name: Validate FTP Credentials
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$FTP_SERVER" ]; then
-            echo "ERROR: Add FTP_SERVER in GitHub Secrets."
-            exit 1
-          fi
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
 
-          if [ -z "$FTP_USERNAME" ]; then
-            echo "ERROR: FTP_USERNAME is missing."
-            exit 1
-          fi
+          echo "Credentials are configured."
 
-          if [ -z "$FTP_PASSWORD" ]; then
-            echo "ERROR: FTP_PASSWORD is missing."
-            exit 1
-          fi
-
-          echo "FTP configuration is present."
-
-      # 7. Test FTP connection
-      - name: Test Hostinger FTP Connection
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      # 8. Test Hostinger FTP and SFTP ports
+      - name: Test Hostinger Connection
         run: |
-          echo "Testing FTP host on port 21..."
+          echo "Testing Hostinger: 145.223.17.63"
 
-          for attempt in 1 2 3; do
-            echo "Connection attempt: $attempt"
+          FTP_STATUS="false"
+          SFTP_STATUS="false"
 
-            if timeout 20 nc -zv "$FTP_SERVER" 21; then
-              echo "FTP port 21 is reachable."
-              exit 0
-            fi
+          if timeout 15 bash -c \
+            "echo > /dev/tcp/145.223.17.63/21" 2>/dev/null; then
+            FTP_STATUS="true"
+            echo "FTP port 21 is reachable."
+          else
+            echo "FTP port 21 is unavailable."
+          fi
 
-            sleep 5
-          done
+          if timeout 15 bash -c \
+            "echo > /dev/tcp/145.223.17.63/65002" 2>/dev/null; then
+            SFTP_STATUS="true"
+            echo "SFTP port 65002 is reachable."
+          else
+            echo "SFTP port 65002 is unavailable."
+          fi
 
-          echo "ERROR: FTP server is unreachable."
-          echo "Check Hostinger FTP hostname, port and firewall."
-          exit 1
+          echo "FTP_STATUS=$FTP_STATUS" >> "$GITHUB_ENV"
+          echo "SFTP_STATUS=$SFTP_STATUS" >> "$GITHUB_ENV"
 
-      # 8. Deploy website
-      - name: Deploy Website to Hostinger
+          if [ "$FTP_STATUS" = "false" ] && \
+             [ "$SFTP_STATUS" = "false" ]; then
+            echo "ERROR: Neither FTP nor SFTP port is reachable."
+            exit 1
+          fi
+
+      # 9. Deploy using FTP when port 21 is available
+      - name: Deploy Website Using FTP
+        if: env.FTP_STATUS == 'true'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
+          server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
 
@@ -123,14 +127,25 @@ jobs:
           local-dir: ./dist/
           server-dir: /public_html/
 
+          dangerous-clean-slate: false
           log-level: verbose
 
-      # 9. Deployment completed
+      # 10. Explain SFTP requirement
+      - name: SFTP Configuration Required
+        if: env.FTP_STATUS == 'false' && env.SFTP_STATUS == 'true'
+        run: |
+          echo "SFTP port 65002 is reachable."
+          echo "The FTP action does not support SFTP."
+          echo "Configure an SFTP-compatible deployment action."
+          exit 1
+
+      # 11. Deployment success
       - name: Deployment Success
         if: success()
         run: |
-          echo "======================================"
-          echo "WEBSITE DEPLOYED SUCCESSFULLY!"
-          echo "Hosting: Hostinger"
-          echo "Directory: /public_html/"
-          echo "======================================"
+          echo "===================================="
+          echo "DEPLOYMENT SUCCESSFUL"
+          echo "Domain: https://growmoreglobalvisa.com"
+          echo "Server: 145.223.17.63"
+          echo "Commit: $GITHUB_SHA"
+          echo "===================================="

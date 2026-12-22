@@ -123,7 +123,7 @@ jobs:
           echo "Check Hostinger FTP hostname, port and firewall."
           exit 1
 
-      # 9. Deploy website directly into the FTP account's root directory
+      # 9. Deploy website directly into the FTP account's public_html root
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -136,7 +136,7 @@ jobs:
           timeout: 300000
           local-dir: ./dist/
           server-dir: ./
-          state-name: .growmore-deploy-state-v3.json
+          state-name: .growmore-deploy-state-v4.json
           dangerous-clean-slate: false
           log-level: verbose
 
@@ -181,5 +181,5 @@ jobs:
           echo "WEBSITE DEPLOYED SUCCESSFULLY!"
           echo "Commit: $GITHUB_SHA"
           echo "Hosting: Hostinger"
-          echo "Directory: ./ (FTP root)"
+          echo "Directory: ./ (/public_html)"
           echo "======================================"

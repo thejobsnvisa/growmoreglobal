@@ -297,8 +297,105 @@ const Hero = () => {
     }
   };
 
+  const snowflakes = Array.from({ length: 45 }, (_, index) => ({
+    id: `snow-${index}`,
+    left: `${(index * 37) % 100}%`,
+    duration: `${7 + (index % 8)}s`,
+    delay: `${-((index * 0.37) % 10)}s`,
+    size: `${10 + (index % 9)}px`,
+    opacity: 0.45 + (index % 5) * 0.1,
+    drift: `${-45 + (index % 10) * 10}px`,
+  }));
+
+  const stars = Array.from({ length: 15 }, (_, index) => ({
+    id: `star-${index}`,
+    left: `${(index * 53 + 11) % 100}%`,
+    duration: `${8 + (index % 7)}s`,
+    delay: `${-((index * 0.53) % 10)}s`,
+    size: `${8 + (index % 7)}px`,
+    opacity: 0.55 + (index % 4) * 0.1,
+    drift: `${-35 + (index % 8) * 10}px`,
+  }));
+
   return (
     <section className="w-full overflow-hidden">
+      <style>{`
+        @keyframes hero-snowfall {
+          0% {
+            transform: translate3d(0, -12vh, 0) rotate(0deg);
+          }
+          100% {
+            transform: translate3d(var(--snow-drift), 112vh, 0) rotate(360deg);
+          }
+        }
+
+        .hero-snowflake,
+        .hero-star {
+          position: absolute;
+          top: 0;
+          animation: hero-snowfall linear infinite;
+          user-select: none;
+          will-change: transform;
+        }
+
+        .hero-snowflake {
+          color: #ffffff;
+          text-shadow: 0 0 5px rgba(52, 118, 170, 0.55);
+        }
+
+        .hero-star {
+          color: #ffffff;
+          text-shadow: 0 0 7px rgba(52, 118, 170, 0.55);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .hero-snowflake,
+          .hero-star {
+            animation: none;
+            display: none;
+          }
+        }
+      `}</style>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-50 overflow-hidden"
+      >
+        {snowflakes.map((flake) => (
+          <span
+            key={flake.id}
+            className="hero-snowflake"
+            style={{
+              left: flake.left,
+              animationDuration: flake.duration,
+              animationDelay: flake.delay,
+              fontSize: flake.size,
+              opacity: flake.opacity,
+              "--snow-drift": flake.drift,
+            }}
+          >
+            ❄
+          </span>
+        ))}
+
+        {stars.map((star) => (
+          <span
+            key={star.id}
+            className="hero-star"
+            style={{
+              left: star.left,
+              animationDuration: star.duration,
+              animationDelay: star.delay,
+              fontSize: star.size,
+              opacity: star.opacity,
+              "--snow-drift": star.drift,
+            }}
+          >
+            ★
+          </span>
+        ))}
+      </div>
+
       <div
         className="
           relative

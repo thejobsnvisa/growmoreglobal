@@ -64,14 +64,10 @@ jobs:
       # 6. Validate FTP configuration
       - name: Validate FTP Credentials
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$FTP_SERVER" ]; then
-            echo "ERROR: Add FTP_SERVER in GitHub Secrets."
-            exit 1
-          fi
+        
 
           if [ -z "$FTP_USERNAME" ]; then
             echo "ERROR: FTP_USERNAME is missing."

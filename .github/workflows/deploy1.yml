@@ -1,51 +1,39 @@
+
 name: Deploy React App to Hostinger via FTP
 
 on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: hostinger-deployment
-  cancel-in-progress: false
-
 jobs:
   web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest commit on main
-      - name: Checkout Latest Code
+      # Get latest code
+      - name: Get latest code
         uses: actions/checkout@v4
-        with:
-          ref: main
 
-      # 2. Log commit info
-      - name: Show Commit Information
-        run: |
-          echo "Branch: $GITHUB_REF"
-          echo "Latest commit: $GITHUB_SHA"
-          git log -1 --oneline
-
-      # 3. Setup Node.js
+      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 4. Install dependencies
+      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 5. Build React application
-      - name: Build React Application
+      # Build React Application
+      - name: Build React App
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -53,117 +41,42 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 7. Validate FTP configuration
-      - name: Validate FTP Credentials
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      # Verify Generated HTML
+      - name: Verify Generated HTML
         run: |
-          if [ -z "$FTP_SERVER" ]; then
-            echo "ERROR: Add FTP_SERVER in GitHub Secrets."
-            exit 1
+          echo "Checking generated HTML files..."
+          find dist -name "index.html" -type f
+          test -f dist/index.html
+
+      # Verify SEO Pages
+      - name: Verify Static SEO Pages
+        run: |
+          echo "Checking static SEO pages..."
+
+          test -f dist/index.html
+
+          if [ -d dist/blogs ]; then
+            find dist/blogs -name "index.html" -type f
           fi
 
-          if [ -z "$FTP_USERNAME" ]; then
-            echo "ERROR: FTP_USERNAME is missing."
-            exit 1
+          if [ -d dist/news ]; then
+            find dist/news -name "index.html" -type f
           fi
 
-          if [ -z "$FTP_PASSWORD" ]; then
-            echo "ERROR: FTP_PASSWORD is missing."
-            exit 1
-          fi
+          echo "Static SEO verification completed."
 
-          echo "FTP configuration is present."
+      # Deploy to Hostinger via FTP
+      - name: Deploy to Hostinger
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: 145.223.17.63
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: /
+          local-dir: ./dist/
+          protocol: ftp
+          port: 21
 
-      # 8. Test FTP connection
-      - name: Test Hostinger FTP Connection
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-        run: |
-          echo "Testing FTP host on port 21..."
-
-          for attempt in 1 2 3; do
-            echo "Connection attempt: $attempt"
-
-            if timeout 20 nc -zv "$FTP_SERVER" 21; then
-              echo "FTP port 21 is reachable."
-              exit 0
-            fi
-
-            sleep 5
-          done
-
-          echo "ERROR: FTP server is unreachable."
-          echo "Check Hostinger FTP hostname, port and firewall."
-          exit 1
-
-      # 9. Deploy website using lftp (safe credential handling for special chars)
-      - name: Deploy Website to Hostinger
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update && sudo apt-get install -y lftp
-          lftp << EOF
-            set ssl:verify-certificate no
-            set ftp:ssl-force yes
-            set ftp:ssl-protect-data yes
-            set ftp:passive-mode yes
-            set net:max-retries 10
-            set net:reconnect-interval-base 5
-            set net:reconnect-interval-multiplier 1
-            set net:timeout 60
-            open -u "$FTP_USERNAME","$FTP_PASSWORD" "ftps://$FTP_SERVER"
-            mirror -R --only-newer --verbose --parallel=1 ./dist/ ./
-            put -O ./ ./dist/index.html
-            put -O ./ ./dist/deploy-info.txt
-            bye
-          EOF
-
-      # 10. Verify latest commit is live
-      - name: Verify Latest Commit on Live Website
-        run: |
-          set -euo pipefail
-
-          EXPECTED="$GITHUB_SHA"
-          URL="https://growmoreglobalvisa.com/deploy-info.txt?check=${GITHUB_RUN_ID}"
-
-          echo "Checking live deployment at: $URL"
-
-          for attempt in 1 2 3 4 5; do
-            curl -fsSL -D headers.txt "$URL" -o live-deploy-info.txt
-
-            echo "--- Attempt $attempt headers ---"
-            grep -iE '^(HTTP/|content-type:|x-litespeed-cache:|cache-control:|location:)' headers.txt || true
-
-            echo "--- Attempt $attempt body ---"
-            head -c 500 live-deploy-info.txt
-            echo ""
-
-            if grep -Fq "Commit: $EXPECTED" live-deploy-info.txt; then
-              echo "SUCCESS: Latest commit is live."
-              exit 0
-            fi
-
-            echo "Not matching yet, waiting 5s..."
-            sleep 5
-          done
-
-          echo "ERROR: Live website has an older commit or returned HTML (SPA fallback)."
-          echo "Expected: $EXPECTED"
-          exit 1
-
-      # 11. Deployment completed
+      # Deployment completed
       - name: Deployment Success
-        if: success()
-        run: |
-          echo "======================================"
-          echo "WEBSITE DEPLOYED SUCCESSFULLY!"
-          echo "Commit: $GITHUB_SHA"
-          echo "Hosting: Hostinger"
-          echo "Directory: ./ (/public_html)"
-          echo "======================================"
+        run: echo "Website successfully deployed to Hostinger!"

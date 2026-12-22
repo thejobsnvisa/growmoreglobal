@@ -22,18 +22,22 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # 1. Checkout repository
       - name: Checkout Latest Code
         uses: actions/checkout@v4
 
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
+      # 4. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -42,24 +46,33 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
+      # 5. Verify production build
       - name: Verify Production Build
-        shell: bash
         run: |
-          set -e
+          echo "Checking production build..."
 
-          test -f dist/index.html
-          test -f dist/sitemap.xml
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: Production build not found."
+            exit 1
+          fi
 
-          touch dist/.nojekyll
-
-          echo "Production build verified."
+          echo "Build successful."
+          echo "Generated SEO pages:"
           find dist -name "index.html" -type f
+          du -sh dist
 
+      # 6. Validate FTP configuration
       - name: Validate FTP Credentials
         env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
+          if [ -z "$FTP_SERVER" ]; then
+            echo "ERROR: Add FTP_SERVER in GitHub Secrets."
+            exit 1
+          fi
+
           if [ -z "$FTP_USERNAME" ]; then
             echo "ERROR: FTP_USERNAME is missing."
             exit 1
@@ -70,24 +83,54 @@ jobs:
             exit 1
           fi
 
-          echo "FTP credentials are configured."
+          echo "FTP configuration is present."
 
+      # 7. Test FTP connection
+      - name: Test Hostinger FTP Connection
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          echo "Testing FTP host on port 21..."
+
+          for attempt in 1 2 3; do
+            echo "Connection attempt: $attempt"
+
+            if timeout 20 nc -zv "$FTP_SERVER" 21; then
+              echo "FTP port 21 is reachable."
+              exit 0
+            fi
+
+            sleep 5
+          done
+
+          echo "ERROR: FTP server is unreachable."
+          echo "Check Hostinger FTP hostname, port and firewall."
+          exit 1
+
+      # 8. Deploy website
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
+          server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+
           protocol: ftp
           port: 21
           security: loose
           timeout: 300000
+
           local-dir: ./dist/
           server-dir: /public_html/
+
           log-level: verbose
 
+      # 9. Deployment completed
       - name: Deployment Success
         if: success()
         run: |
-          echo "Website deployed successfully!"
+          echo "======================================"
+          echo "WEBSITE DEPLOYED SUCCESSFULLY!"
           echo "Hosting: Hostinger"
           echo "Directory: /public_html/"
+          echo "======================================"

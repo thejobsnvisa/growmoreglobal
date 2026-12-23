@@ -62,19 +62,33 @@ jobs:
           echo "$DEPLOY_SHA" > dist/deployment-version.txt
 
       # 7. Verify build files
-      - name: Verify Build
+     
+      - name: Verify Production Build
         run: |
+          echo "Checking production build..."
+
           test -f dist/index.html
           test -f dist/deployment-version.txt
 
-          echo "Expected deployment version:"
+          if grep -q '/src/main.jsx' dist/index.html; then
+            echo "ERROR: Development entry point found in production HTML."
+            exit 1
+          fi
+
+          if ! grep -q '/assets/' dist/index.html; then
+            echo "ERROR: Compiled assets are missing from production HTML."
+            cat dist/index.html
+            exit 1
+          fi
+
+          echo "Production HTML verified."
+
+          echo "Generated assets:"
+          find dist/assets -maxdepth 1 -type f
+
+          echo "Deployment version:"
           cat dist/deployment-version.txt
 
-          echo "Build size:"
-          du -sh dist
-
-          echo "Build files:"
-          find dist -maxdepth 2 -type f | head -100
 
       # 8. Test FTP control connection
       - name: Test FTP Connection

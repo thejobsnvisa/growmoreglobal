@@ -60,7 +60,8 @@ jobs:
           security: loose
 
           local-dir: ./dist/
-          server-dir: /public_html/
+          server-dir: /home/u531418313/domains/growmoreglobalvisa.com/public_html/
+
 
           timeout: 190000
           log-level: verbose

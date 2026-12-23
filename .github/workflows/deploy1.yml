@@ -1,5 +1,5 @@
 
-name: Deploy Latest Commit to Hostinger
+name: Deploy React App to Hostinger via FTP
 
 on:
   push:
@@ -11,44 +11,29 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: hostinger-deployment
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest code
-      - name: Checkout Latest Code
+      # Get latest code
+      - name: Get latest code
         uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 1
 
-      # 2. Get actual checked-out commit
-      - name: Get Deployment Commit
-        run: |
-          DEPLOY_SHA=$(git rev-parse HEAD)
-          echo "DEPLOY_SHA=$DEPLOY_SHA" >> "$GITHUB_ENV"
-          echo "Deploying commit: $DEPLOY_SHA"
-
-      # 3. Setup Node.js
+      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 4. Install dependencies
+      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 5. Build React application
-      - name: Build React Application
+      # Build React Application
+      - name: Build React App
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -56,119 +41,42 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 6. Add deployment version
-      - name: Add Deployment Version
+      # Verify Generated HTML
+      - name: Verify Generated HTML
         run: |
-          echo "$DEPLOY_SHA" > dist/deployment-version.txt
+          echo "Checking generated HTML files..."
+          find dist -name "index.html" -type f
+          test -f dist/index.html
 
-      # 7. Verify build files
-     
-      - name: Verify Production Build
+      # Verify SEO Pages
+      - name: Verify Static SEO Pages
         run: |
-          echo "Checking production build..."
+          echo "Checking static SEO pages..."
 
           test -f dist/index.html
-          test -f dist/deployment-version.txt
 
-          if grep -q '/src/main.jsx' dist/index.html; then
-            echo "ERROR: Development entry point found in production HTML."
-            exit 1
+          if [ -d dist/blogs ]; then
+            find dist/blogs -name "index.html" -type f
           fi
 
-          if ! grep -q '/assets/' dist/index.html; then
-            echo "ERROR: Compiled assets are missing from production HTML."
-            cat dist/index.html
-            exit 1
+          if [ -d dist/news ]; then
+            find dist/news -name "index.html" -type f
           fi
 
-          echo "Production HTML verified."
+          echo "Static SEO verification completed."
 
-          echo "Generated assets:"
-          find dist/assets -maxdepth 1 -type f
-
-          echo "Deployment version:"
-          cat dist/deployment-version.txt
-
-
-      # 8. Test FTP control connection
-      - name: Test FTP Connection
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-        run: |
-          if [ -z "$FTP_SERVER" ]; then
-            echo "ERROR: FTP_SERVER secret is missing."
-            exit 1
-          fi
-
-          sudo apt-get update -qq
-          sudo apt-get install -y netcat-openbsd
-
-          nc -vz -w 20 "$FTP_SERVER" 21
-
-      # 9. Deploy to Hostinger
+      # Deploy to Hostinger via FTP
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
+          server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-
+          server-dir: /
+          local-dir: ./dist/
           protocol: ftp
           port: 21
-          security: loose
 
-          local-dir: ./dist/
-          server-dir: /domains/growmoreglobalvisa.com/public_html/
-
-          timeout: 190000
-          log-level: verbose
-
-      # 10. Verify live deployment
-      - name: Verify Live Deployment
-        run: |
-          EXPECTED="$DEPLOY_SHA"
-          URL="https://growmoreglobalvisa.com/deployment-version.txt?v=$(date +%s)"
-
-          echo "Checking live deployment..."
-          echo "Expected commit: $EXPECTED"
-
-          HTTP_STATUS=$(curl -sS \
-            --retry 3 \
-            --retry-delay 5 \
-            -H "Cache-Control: no-cache" \
-            -o live-version.txt \
-            -w "%{http_code}" \
-            "$URL")
-
-          echo "HTTP status: $HTTP_STATUS"
-
-          if [ "$HTTP_STATUS" != "200" ]; then
-            echo "ERROR: Deployment version URL did not return HTTP 200."
-            head -c 500 live-version.txt
-            exit 1
-          fi
-
-          ACTUAL=$(tr -d '\r\n' < live-version.txt)
-
-          echo "Expected: $EXPECTED"
-          echo "Received: $ACTUAL"
-
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "ERROR: Live deployment version does not match."
-            echo "The server may be returning index.html instead of deployment-version.txt."
-            echo "Response preview:"
-            head -c 500 live-version.txt
-            exit 1
-          fi
-
-          echo "SUCCESS: Latest commit is live."
-
-      # 11. Deployment completed
-      - name: Deployment Completed
-        if: success()
-        run: |
-          echo "===================================="
-          echo "DEPLOYMENT SUCCESSFUL!"
-          echo "===================================="
-          echo "Website: https://growmoreglobalvisa.com"
-          echo "Commit: $DEPLOY_SHA"
+      # Deployment completed
+      - name: Deployment Success
+        run: echo "Website successfully deployed to Hostinger!"

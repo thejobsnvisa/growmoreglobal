@@ -22,48 +22,32 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      # 1. Checkout latest code
       - name: Checkout Latest Code
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 1
 
-    
-      - name: Verify Live Deployment
+      # 2. Get actual checked-out commit
+      - name: Get Deployment Commit
         run: |
-          EXPECTED="$GITHUB_SHA"
-          URL="https://growmoreglobalvisa.com/deployment-version.txt?v=$(date +%s)"
+          DEPLOY_SHA=$(git rev-parse HEAD)
+          echo "DEPLOY_SHA=$DEPLOY_SHA" >> "$GITHUB_ENV"
+          echo "Deploying commit: $DEPLOY_SHA"
 
-          echo "Checking live deployment version..."
-
-          curl -sS \
-            --retry 3 \
-            --retry-delay 5 \
-            "$URL" \
-            -o live-version.txt
-
-          if ! grep -Fxq "$EXPECTED" live-version.txt; then
-            echo "ERROR: Deployment version does not match."
-            echo "Expected: $EXPECTED"
-            echo "Received:"
-            head -c 300 live-version.txt
-            echo ""
-            exit 1
-          fi
-
-          echo "SUCCESS: Latest commit is live."
-          echo "Commit: $EXPECTED"
-
-
+      # 3. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # 4. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
+      # 5. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -72,25 +56,33 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
+      # 6. Add deployment version
       - name: Add Deployment Version
         run: |
-          echo "$GITHUB_SHA" > dist/deployment-version.txt
+          echo "$DEPLOY_SHA" > dist/deployment-version.txt
 
+      # 7. Verify build files
       - name: Verify Build
         run: |
           test -f dist/index.html
           test -f dist/deployment-version.txt
+
+          echo "Deployment version:"
+          cat dist/deployment-version.txt
+
           echo "Build size:"
           du -sh dist
+
           echo "Build files:"
           find dist -maxdepth 2 -type f | head -100
 
-      - name: Test FTP Control Connection
+      # 8. Test FTP connection
+      - name: Test FTP Connection
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
         run: |
           if [ -z "$FTP_SERVER" ]; then
-            echo "FTP_SERVER secret is missing."
+            echo "ERROR: FTP_SERVER secret is missing."
             exit 1
           fi
 
@@ -99,6 +91,7 @@ jobs:
 
           nc -vz -w 20 "$FTP_SERVER" 21
 
+      # 9. Deploy to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -111,31 +104,46 @@ jobs:
           security: loose
 
           local-dir: ./dist/
-          server-dir: /domains/growmoreglobalvisa.com/public_html/
+          server-dir: ./
 
           timeout: 190000
           log-level: verbose
 
+      # 10. Verify live deployment
       - name: Verify Live Deployment
         run: |
-          EXPECTED="$GITHUB_SHA"
-          URL="https://growmoreglobalvisa.com/deployment-version.txt?v=$GITHUB_SHA"
+          EXPECTED="$DEPLOY_SHA"
+          URL="https://growmoreglobalvisa.com/deployment-version.txt?v=$(date +%s)"
 
-          ACTUAL=$(curl -fsS --retry 3 --retry-delay 5 "$URL" | tr -d '\r\n')
+          echo "Checking live deployment..."
+          echo "Expected commit: $EXPECTED"
 
-          echo "Expected: $EXPECTED"
-          echo "Live:     $ACTUAL"
+          curl -sS \
+            --fail \
+            --retry 3 \
+            --retry-delay 5 \
+            -H "Cache-Control: no-cache" \
+            "$URL" \
+            -o live-version.txt
+
+          ACTUAL=$(tr -d '\r\n' < live-version.txt)
+
+          echo "Live commit: $ACTUAL"
 
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "ERROR: Live website does not have the latest commit."
+            echo "Expected: $EXPECTED"
+            echo "Received:"
+            head -c 300 live-version.txt
             exit 1
           fi
 
           echo "SUCCESS: Latest commit is live."
 
+      # 11. Deployment completed
       - name: Deployment Completed
         if: success()
         run: |
           echo "Deployment successful!"
           echo "Website: https://growmoreglobalvisa.com"
-          echo "Commit: $GITHUB_SHA"
+          echo "Commit: $DEPLOY_SHA"

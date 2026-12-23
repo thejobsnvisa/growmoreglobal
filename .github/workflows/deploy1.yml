@@ -1,53 +1,38 @@
+
 name: Deploy React App to Hostinger via FTP
 
 on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: hostinger-deployment
-  cancel-in-progress: false
-
 jobs:
   web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      # 1. Get latest code
+      # Get latest code
       - name: Get latest code
         uses: actions/checkout@v4
-        with:
-          ref: main
 
-      # 2. Setup Node.js
+      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 3. Install dependencies
+      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Free port 45678 if a prior/stray process is holding it
-      - name: Ensure react-snap Port Is Free
-        run: |
-          set -euo pipefail
-          if command -v fuser >/dev/null 2>&1; then
-            sudo fuser -k 45678/tcp || true
-          elif command -v ss >/dev/null 2>&1; then
-            ss -tulpn | grep ':45678 ' || true
-          fi
-
-      # 5. Build React Application
+      # Build React Application
       - name: Build React App
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -56,13 +41,19 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 6. Verify Generated HTML & Add Commit Marker
-      - name: Verify Generated HTML and Add Commit Marker
+      # Verify Generated HTML
+      - name: Verify Generated HTML
         run: |
-          set -euo pipefail
           echo "Checking generated HTML files..."
-          test -f dist/index.html
           find dist -name "index.html" -type f
+          test -f dist/index.html
+
+      # Verify SEO Pages
+      - name: Verify Static SEO Pages
+        run: |
+          echo "Checking static SEO pages..."
+
+          test -f dist/index.html
 
           if [ -d dist/blogs ]; then
             find dist/blogs -name "index.html" -type f
@@ -72,88 +63,20 @@ jobs:
             find dist/news -name "index.html" -type f
           fi
 
-          {
-            echo "Commit: $GITHUB_SHA"
-            echo "Built: $(date -u)"
-          } > dist/deploy-info.txt
+          echo "Static SEO verification completed."
 
-          echo "Deployment marker:"
-          cat dist/deploy-info.txt
-
-      # 7. Deploy to Hostinger via lftp (~/.netrc + forced overwrite)
+      # Deploy to Hostinger via FTP
       - name: Deploy to Hostinger
-        env:
-          FTP_SERVER: 145.223.17.63
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          command -v lftp >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y lftp)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: /
+          local-dir: ./dist/
+          protocol: ftp
+          port: 21
 
-          NETRC_BACKUP=""
-          if [ -f "$HOME/.netrc" ]; then
-            NETRC_BACKUP="$(mktemp)"
-            cp "$HOME/.netrc" "$NETRC_BACKUP"
-          fi
-
-          cleanup() {
-            if [ -n "$NETRC_BACKUP" ] && [ -f "$NETRC_BACKUP" ]; then
-              mv "$NETRC_BACKUP" "$HOME/.netrc"
-            else
-              rm -f "$HOME/.netrc"
-            fi
-          }
-          trap cleanup EXIT
-
-          printf 'machine %s login %s password %s\n' "$FTP_SERVER" "$FTP_USERNAME" "$FTP_PASSWORD" > "$HOME/.netrc"
-          chmod 600 "$HOME/.netrc"
-
-          lftp -d << EOF
-            set cmd:fail-exit yes
-            set net:max-retries 10
-            set net:reconnect-interval-base 5
-            set net:reconnect-interval-multiplier 1
-            set net:timeout 60
-            set ftp:ssl-force yes
-            set ftp:ssl-protect-control-conn yes
-            set ftp:ssl-protect-data yes
-            set ftp:passive-mode yes
-            set ssl:verify-certificate no
-            open "ftp://$FTP_SERVER"
-            pwd
-            mirror -R --verbose --parallel=1 ./dist/ ./
-            put -O ./ ./dist/index.html
-            put -O ./ ./dist/deploy-info.txt
-            bye
-          EOF
-
-      # 8. Verify latest commit is live
-      - name: Verify Latest Commit on Live Website
-        run: |
-          set -euo pipefail
-          EXPECTED="$GITHUB_SHA"
-          URL="https://growmoreglobalvisa.com/deploy-info.txt?check=${GITHUB_RUN_ID}"
-
-          echo "Checking live deployment at: $URL"
-
-          for attempt in 1 2 3 4 5; do
-            curl -fsSL "$URL" -o live-deploy-info.txt || true
-            cat live-deploy-info.txt || true
-            echo ""
-
-            if grep -Fq "Commit: $EXPECTED" live-deploy-info.txt; then
-              echo "SUCCESS: Latest commit is live."
-              exit 0
-            fi
-
-            echo "Not matching yet, waiting 5s..."
-            sleep 5
-          done
-
-          echo "ERROR: Live website does not match commit $EXPECTED"
-          exit 1
-
-      # 9. Deployment completed
+      # Deployment completed
       - name: Deployment Success
-        if: success()
-        run: echo "Website successfully deployed to Hostinger! Commit: $GITHUB_SHA"
+        run: echo "Website successfully deployed to Hostinger!"

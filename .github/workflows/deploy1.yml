@@ -1,5 +1,5 @@
 
-name: Deploy React App to Hostinger via FTP
+name: Deploy Latest Commit to Hostinger
 
 on:
   push:
@@ -16,24 +16,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  web-deploy:
+  deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
+      # Checkout latest main branch
       - name: Checkout Latest Code
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
 
+      # Verify latest commit
+      - name: Verify Latest Commit
+        run: |
+          echo "================================"
+          echo "Latest commit being deployed:"
+          git log -1 --oneline
+          echo "Commit SHA: $GITHUB_SHA"
+          echo "================================"
+
+      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
+      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
+      # Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -42,13 +58,51 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      - name: Verify Build
+      # Add deployment version
+      - name: Add Deployment Version
         run: |
+          echo "$GITHUB_SHA" > dist/deployment-version.txt
+          echo "Deployment version generated."
+
+      # Verify build
+      - name: Verify Build Files
+        run: |
+          echo "Checking build files..."
+
           test -f dist/index.html
-          echo "Build completed successfully."
+          test -f dist/deployment-version.txt
+
+          echo "Build contents:"
+          find dist -maxdepth 2 -type f | head -100
+
+          echo "Build size:"
           du -sh dist
 
-      - name: Deploy to Hostinger
+      # Test FTP port
+      - name: Test Hostinger FTP Connection
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          echo "Testing Hostinger FTP connection..."
+
+          if [ -z "$FTP_SERVER" ]; then
+            echo "ERROR: FTP_SERVER secret is missing."
+            exit 1
+          fi
+
+          sudo apt-get update -qq
+          sudo apt-get install -y netcat-openbsd
+
+          if nc -vz -w 20 "$FTP_SERVER" 21; then
+            echo "FTP port 21 is reachable."
+          else
+            echo "ERROR: Cannot connect to FTP port 21."
+            echo "Check Hostinger FTP hostname, firewall and protocol."
+            exit 1
+          fi
+
+      # Deploy to Hostinger
+      - name: Deploy Latest Build to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -62,10 +116,35 @@ jobs:
           local-dir: ./dist/
           server-dir: /home/u531418313/domains/growmoreglobalvisa.com/public_html/
 
-
           timeout: 190000
           log-level: verbose
 
+      # Verify live deployment
+      - name: Verify Live Deployment
+        run: |
+          echo "Checking live deployment..."
+
+          EXPECTED="$GITHUB_SHA"
+
+          ACTUAL=$(curl -fsS --retry 3 --retry-delay 5 \
+            "https://growmoreglobalvisa.com/deployment-version.txt?v=$GITHUB_SHA")
+
+          echo "Expected commit: $EXPECTED"
+          echo "Live commit: $ACTUAL"
+
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "ERROR: Latest commit is not live."
+            exit 1
+          fi
+
+          echo "SUCCESS: Latest commit is deployed!"
+
+      # Final status
       - name: Deployment Completed
         if: success()
-        run: echo "Website deployment completed successfully!"
+        run: |
+          echo "================================"
+          echo "Deployment successful!"
+          echo "Website: https://growmoreglobalvisa.com"
+          echo "Commit: $GITHUB_SHA"
+          echo "================================"

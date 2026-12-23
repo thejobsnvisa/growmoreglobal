@@ -11,29 +11,30 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: hostinger-deployment
+  cancel-in-progress: false
+
 jobs:
   web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      # Get latest code
-      - name: Get latest code
+      - name: Checkout Latest Code
         uses: actions/checkout@v4
 
-      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # Build React Application
-      - name: Build React App
+      - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -41,42 +42,29 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # Verify Generated HTML
-      - name: Verify Generated HTML
+      - name: Verify Build
         run: |
-          echo "Checking generated HTML files..."
-          find dist -name "index.html" -type f
           test -f dist/index.html
+          echo "Build completed successfully."
+          du -sh dist
 
-      # Verify SEO Pages
-      - name: Verify Static SEO Pages
-        run: |
-          echo "Checking static SEO pages..."
-
-          test -f dist/index.html
-
-          if [ -d dist/blogs ]; then
-            find dist/blogs -name "index.html" -type f
-          fi
-
-          if [ -d dist/news ]; then
-            find dist/news -name "index.html" -type f
-          fi
-
-          echo "Static SEO verification completed."
-
-      # Deploy to Hostinger via FTP
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
-          local-dir: ./dist/
+
           protocol: ftp
           port: 21
+          security: loose
 
-      # Deployment completed
-      - name: Deployment Success
-        run: echo "Website successfully deployed to Hostinger!"
+          local-dir: ./dist/
+          server-dir: /public_html/
+
+          timeout: 190000
+          log-level: verbose
+
+      - name: Deployment Completed
+        if: success()
+        run: echo "Website deployment completed successfully!"

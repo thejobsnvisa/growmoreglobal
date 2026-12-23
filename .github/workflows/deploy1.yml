@@ -67,7 +67,7 @@ jobs:
           test -f dist/index.html
           test -f dist/deployment-version.txt
 
-          echo "Deployment version:"
+          echo "Expected deployment version:"
           cat dist/deployment-version.txt
 
           echo "Build size:"
@@ -76,7 +76,7 @@ jobs:
           echo "Build files:"
           find dist -maxdepth 2 -type f | head -100
 
-      # 8. Test FTP connection
+      # 8. Test FTP control connection
       - name: Test FTP Connection
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -104,7 +104,7 @@ jobs:
           security: loose
 
           local-dir: ./dist/
-          server-dir: ./
+          server-dir: /domains/growmoreglobalvisa.com/public_html/
 
           timeout: 190000
           log-level: verbose
@@ -118,23 +118,32 @@ jobs:
           echo "Checking live deployment..."
           echo "Expected commit: $EXPECTED"
 
-          curl -sS \
-            --fail \
+          HTTP_STATUS=$(curl -sS \
             --retry 3 \
             --retry-delay 5 \
             -H "Cache-Control: no-cache" \
-            "$URL" \
-            -o live-version.txt
+            -o live-version.txt \
+            -w "%{http_code}" \
+            "$URL")
+
+          echo "HTTP status: $HTTP_STATUS"
+
+          if [ "$HTTP_STATUS" != "200" ]; then
+            echo "ERROR: Deployment version URL did not return HTTP 200."
+            head -c 500 live-version.txt
+            exit 1
+          fi
 
           ACTUAL=$(tr -d '\r\n' < live-version.txt)
 
-          echo "Live commit: $ACTUAL"
+          echo "Expected: $EXPECTED"
+          echo "Received: $ACTUAL"
 
           if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "ERROR: Live website does not have the latest commit."
-            echo "Expected: $EXPECTED"
-            echo "Received:"
-            head -c 300 live-version.txt
+            echo "ERROR: Live deployment version does not match."
+            echo "The server may be returning index.html instead of deployment-version.txt."
+            echo "Response preview:"
+            head -c 500 live-version.txt
             exit 1
           fi
 
@@ -144,6 +153,8 @@ jobs:
       - name: Deployment Completed
         if: success()
         run: |
-          echo "Deployment successful!"
+          echo "===================================="
+          echo "DEPLOYMENT SUCCESSFUL!"
+          echo "===================================="
           echo "Website: https://growmoreglobalvisa.com"
           echo "Commit: $DEPLOY_SHA"

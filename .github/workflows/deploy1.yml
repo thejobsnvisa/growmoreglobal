@@ -22,34 +22,27 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # Checkout latest main branch
       - name: Checkout Latest Code
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 1
 
-      # Verify latest commit
       - name: Verify Latest Commit
         run: |
-          echo "================================"
-          echo "Latest commit being deployed:"
+          echo "Commit being deployed:"
           git log -1 --oneline
           echo "Commit SHA: $GITHUB_SHA"
-          echo "================================"
 
-      # Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -58,51 +51,34 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # Add deployment version
       - name: Add Deployment Version
         run: |
           echo "$GITHUB_SHA" > dist/deployment-version.txt
-          echo "Deployment version generated."
 
-      # Verify build
-      - name: Verify Build Files
+      - name: Verify Build
         run: |
-          echo "Checking build files..."
-
           test -f dist/index.html
           test -f dist/deployment-version.txt
-
-          echo "Build contents:"
-          find dist -maxdepth 2 -type f | head -100
-
           echo "Build size:"
           du -sh dist
+          echo "Build files:"
+          find dist -maxdepth 2 -type f | head -100
 
-      # Test FTP port
-      - name: Test Hostinger FTP Connection
+      - name: Test FTP Control Connection
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
         run: |
-          echo "Testing Hostinger FTP connection..."
-
           if [ -z "$FTP_SERVER" ]; then
-            echo "ERROR: FTP_SERVER secret is missing."
+            echo "FTP_SERVER secret is missing."
             exit 1
           fi
 
           sudo apt-get update -qq
           sudo apt-get install -y netcat-openbsd
 
-          if nc -vz -w 20 "$FTP_SERVER" 21; then
-            echo "FTP port 21 is reachable."
-          else
-            echo "ERROR: Cannot connect to FTP port 21."
-            echo "Check Hostinger FTP hostname, firewall and protocol."
-            exit 1
-          fi
+          nc -vz -w 20 "$FTP_SERVER" 21
 
-      # Deploy to Hostinger
-      - name: Deploy Latest Build to Hostinger
+      - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -114,37 +90,31 @@ jobs:
           security: loose
 
           local-dir: ./dist/
-          server-dir: /home/u531418313/domains/growmoreglobalvisa.com/public_html/
+          server-dir: /domains/growmoreglobalvisa.com/public_html/
 
           timeout: 190000
           log-level: verbose
 
-      # Verify live deployment
       - name: Verify Live Deployment
         run: |
-          echo "Checking live deployment..."
-
           EXPECTED="$GITHUB_SHA"
+          URL="https://growmoreglobalvisa.com/deployment-version.txt?v=$GITHUB_SHA"
 
-          ACTUAL=$(curl -fsS --retry 3 --retry-delay 5 \
-            "https://growmoreglobalvisa.com/deployment-version.txt?v=$GITHUB_SHA")
+          ACTUAL=$(curl -fsS --retry 3 --retry-delay 5 "$URL" | tr -d '\r\n')
 
-          echo "Expected commit: $EXPECTED"
-          echo "Live commit: $ACTUAL"
+          echo "Expected: $EXPECTED"
+          echo "Live:     $ACTUAL"
 
           if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "ERROR: Latest commit is not live."
+            echo "ERROR: Live website does not have the latest commit."
             exit 1
           fi
 
-          echo "SUCCESS: Latest commit is deployed!"
+          echo "SUCCESS: Latest commit is live."
 
-      # Final status
       - name: Deployment Completed
         if: success()
         run: |
-          echo "================================"
           echo "Deployment successful!"
           echo "Website: https://growmoreglobalvisa.com"
           echo "Commit: $GITHUB_SHA"
-          echo "================================"

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import logo from "../assets/logo2.png";
+import logo from "../assets/logo2.svg";
 import b1 from "../assets/b1.svg";
 
 const Navbar = () => {

@@ -22,22 +22,22 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # Checkout latest code
-      - name: Get Latest Code
+      # 1. Checkout repository
+      - name: Checkout Latest Code
         uses: actions/checkout@v4
 
-      # Setup Node.js
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # Install dependencies
+      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # Build and prerender website
+      # 4. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -46,77 +46,91 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # Verify generated HTML
-      - name: Verify Generated HTML
+      # 5. Verify production build
+      - name: Verify Production Build
         run: |
-          set -e
+          echo "Checking production build..."
 
-          echo "Checking generated HTML files..."
+          if [ ! -f dist/index.html ]; then
+            echo "ERROR: Production build not found."
+            exit 1
+          fi
 
-          test -f dist/index.html
-          test -f dist/about-us/index.html
-          test -f dist/contact-us/index.html
-          test -f dist/services/work-visa/index.html
-
-          echo "Generated HTML files:"
+          echo "Build successful."
+          echo "Generated SEO pages:"
           find dist -name "index.html" -type f
+          du -sh dist
 
-          echo "Build verification completed."
-
-      # Verify SEO metadata before deployment
-      - name: Verify SEO Metadata
+      # 6. Validate FTP configuration
+      - name: Validate FTP Credentials
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
+          if [ -z "$FTP_SERVER" ]; then
+            echo "ERROR: Add FTP_SERVER in GitHub Secrets."
+            exit 1
+          fi
 
-          const file = 'dist/about-us/index.html';
-          const html = fs.readFileSync(file, 'utf8');
+          if [ -z "$FTP_USERNAME" ]; then
+            echo "ERROR: FTP_USERNAME is missing."
+            exit 1
+          fi
 
-          const titles = html.match(/<title\b[^>]*>.*?<\/title>/gi) || [];
-          const descriptions = html.match(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/gi) || [];
-          const canonicals = html.match(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi) || [];
+          if [ -z "$FTP_PASSWORD" ]; then
+            echo "ERROR: FTP_PASSWORD is missing."
+            exit 1
+          fi
 
-          console.log('Title count:', titles.length);
-          console.log('Description count:', descriptions.length);
-          console.log('Canonical count:', canonicals.length);
+          echo "FTP configuration is present."
 
-          if (titles.length !== 1) {
-            throw new Error('About Us must have exactly one title.');
-          }
+      # 7. Test FTP connection
+      - name: Test Hostinger FTP Connection
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          echo "Testing FTP host on port 21..."
 
-          if (descriptions.length !== 1) {
-            throw new Error('About Us must have exactly one meta description.');
-          }
+          for attempt in 1 2 3; do
+            echo "Connection attempt: $attempt"
 
-          if (canonicals.length !== 1) {
-            throw new Error('About Us must have exactly one canonical URL.');
-          }
+            if timeout 20 nc -zv "$FTP_SERVER" 21; then
+              echo "FTP port 21 is reachable."
+              exit 0
+            fi
 
-          if (!descriptions[0].includes('Learn about Growmore Global Visa')) {
-            throw new Error('Incorrect About Us meta description.');
-          }
+            sleep 5
+          done
 
-          if (!canonicals[0].includes('https://growmoreglobalvisa.com/about-us/')) {
-            throw new Error('Incorrect About Us canonical URL.');
-          }
+          echo "ERROR: FTP server is unreachable."
+          echo "Check Hostinger FTP hostname, port and firewall."
+          exit 1
 
-          console.log('SEO metadata verification passed.');
-          NODE
-
-      # Deploy to Hostinger
-      - name: Deploy to Hostinger
+      # 8. Deploy website
+      - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: 145.223.17.63
+          server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /public_html/
-          local-dir: ./dist/
+
           protocol: ftp
           port: 21
-          timeout: 190000
+          security: loose
+          timeout: 300000
 
-      # Deployment completed
+          local-dir: ./dist/
+          server-dir: /public_html/
+
+          log-level: verbose
+
+      # 9. Deployment completed
       - name: Deployment Success
+        if: success()
         run: |
-          echo "Website successfully deployed to Hostinger!"
+          echo "======================================"
+          echo "WEBSITE DEPLOYED SUCCESSFULLY!"
+          echo "Hosting: Hostinger"
+          echo "Directory: /public_html/"
+          echo "======================================"

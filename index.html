@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 
@@ -22,6 +21,7 @@
     2. Do not add a fixed og:url here.
     3. Do not add page-specific meta descriptions here.
     4. Each React page manages its own SEO using react-helmet-async.
+    5. A dynamic canonical fallback is added below for the initial HTML response.
   -->
 
   <!-- Google Fonts -->
@@ -72,6 +72,20 @@
         );
       }
     })(window.location);
+  </script>
+
+  <!-- Dynamic canonical fallback for the initial HTML response -->
+  <script>
+    (function () {
+      var canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      canonical.href =
+        window.location.origin +
+        window.location.pathname.replace(/\/+$/, "") +
+        (window.location.pathname === "/" ? "/" : "");
+
+      document.head.appendChild(canonical);
+    })();
   </script>
 </head>
 

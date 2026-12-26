@@ -1,16 +1,24 @@
-
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /
 
-    # Do not rewrite existing files
+    # Explicitly serve the prerendered About Us page
+    RewriteRule ^about-us/?$ about-us/index.html [END]
+
+    # Serve existing files directly
     RewriteCond %{REQUEST_FILENAME} -f
-    RewriteRule ^ - [L]
+    RewriteRule ^ - [END]
 
-    # Do not rewrite existing directories
+    # Serve existing directories directly
     RewriteCond %{REQUEST_FILENAME} -d
-    RewriteRule ^ - [L]
+    RewriteRule ^ - [END]
 
-    # React SPA fallback for routes without static files
-    RewriteRule ^ index.html [L]
+    # Redirect index.html URLs to clean URLs
+    RewriteCond %{THE_REQUEST} \s/+(.*/)?index\.html(?:[\s?])
+    RewriteRule ^(.*/)?index\.html$ /$1 [R=301,L,NE]
+
+    # SPA fallback
+    RewriteRule ^ index.html [END]
 </IfModule>
+
+DirectoryIndex index.html

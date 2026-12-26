@@ -3,10 +3,14 @@
     RewriteEngine On
     RewriteBase /
 
-    # Allow existing files
+    # Do not rewrite existing files
     RewriteCond %{REQUEST_FILENAME} -f
     RewriteRule ^ - [L]
 
-    # React SPA fallback
+    # Do not rewrite existing directories
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # React SPA fallback for routes without static files
     RewriteRule ^ index.html [L]
 </IfModule>

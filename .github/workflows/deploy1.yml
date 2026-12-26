@@ -11,14 +11,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: hostinger-deployment
+  cancel-in-progress: false
+
 jobs:
   web-deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      # Get latest code
-      - name: Get latest code
+      # Checkout latest code
+      - name: Get Latest Code
         uses: actions/checkout@v4
 
       # Setup Node.js
@@ -32,8 +37,8 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # Build React Application
-      - name: Build React App
+      # Build and prerender website
+      - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -41,31 +46,29 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # Verify Generated HTML
+      # Verify generated HTML
       - name: Verify Generated HTML
         run: |
           echo "Checking generated HTML files..."
-          find dist -name "index.html" -type f
+
           test -f dist/index.html
 
-      # Verify SEO Pages
+          find dist -name "index.html" -type f
+
+          echo "HTML verification completed."
+
+      # Verify important SEO pages
       - name: Verify Static SEO Pages
         run: |
           echo "Checking static SEO pages..."
 
-          test -f dist/index.html
+          test -f dist/about-us/index.html
+          test -f dist/contact-us/index.html
+          test -f dist/services/work-visa/index.html
 
-          if [ -d dist/blogs ]; then
-            find dist/blogs -name "index.html" -type f
-          fi
+          echo "SEO page verification completed."
 
-          if [ -d dist/news ]; then
-            find dist/news -name "index.html" -type f
-          fi
-
-          echo "Static SEO verification completed."
-
-      # Deploy to Hostinger via FTP
+      # Deploy to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -76,6 +79,7 @@ jobs:
           local-dir: ./dist/
           protocol: ftp
           port: 21
+          timeout: 190000
 
       # Deployment completed
       - name: Deployment Success

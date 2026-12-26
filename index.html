@@ -1,3 +1,4 @@
+```html
 <!doctype html>
 <html lang="en">
 
@@ -5,10 +6,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <!-- Default title (overridden by React Helmet on individual pages) -->
+  <!-- Default title: overridden by page-specific React Helmet -->
   <title>Growmore Global Visa | Immigration Consultants</title>
 
-  <!-- Global SEO -->
+  <!-- Global SEO settings only -->
   <meta
     name="robots"
     content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
@@ -18,7 +19,7 @@
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.gstatic.com" />
 
   <link
     href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
@@ -66,27 +67,6 @@
     })(window.location);
   </script>
 
-  <!--
-    Canonical fallback.
-    This uses the current path, removes query parameters and hash,
-    and forces the preferred www domain.
-  -->
-  <script>
-    (function () {
-      var path = window.location.pathname;
-      var normalizedPath =
-        path === "/" ? "/" : path.replace(/\/+$/, "");
-
-      var canonical = document.createElement("link");
-      canonical.rel = "canonical";
-      canonical.href = "https://growmoreglobalvisa.com" + normalizedPath;
-
-      // Allows React Helmet to update this tag instead of adding a duplicate.
-      canonical.setAttribute("data-rh", "true");
-
-      document.head.appendChild(canonical);
-    })();
-  </script>
 </head>
 
 <body>
@@ -97,3 +77,4 @@
 </body>
 
 </html>
+```

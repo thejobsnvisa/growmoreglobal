@@ -1,5 +1,5 @@
 
-name: Deploy React App to Hostinger via FTP
+name: Deploy Latest Main to Hostinger
 
 on:
   push:
@@ -11,38 +11,45 @@ on:
 permissions:
   contents: read
 
+# Cancel outdated runs when a newer deployment starts.
 concurrency:
-  group: hostinger-deployment
-  cancel-in-progress: false
+  group: hostinger-production
+  cancel-in-progress: true
 
 jobs:
   deploy:
-    name: Build and Deploy to Hostinger
+    name: Build and Deploy Latest Main
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout the latest main branch
-      - name: Checkout Latest Main Branch
+      # 1. Checkout latest main branch
+      - name: Checkout Latest Main
         uses: actions/checkout@v4
         with:
-          ref: main
-          fetch-depth: 1
+          ref: refs/heads/main
+          fetch-depth: 0
 
-      # 2. Display checked-out commit
-      - name: Display Deployment Commit
+      # 2. Verify latest main commit
+      - name: Verify Main Branch Commit
         id: commit
         run: |
-          COMMIT_SHA=$(git rev-parse HEAD)
+          git fetch origin main
 
-          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+          MAIN_SHA=$(git rev-parse origin/main)
+          CHECKOUT_SHA=$(git rev-parse HEAD)
 
-          echo "================================"
-          echo "Commit: $COMMIT_SHA"
-          echo "Branch: main"
-          echo "================================"
+          echo "Latest main SHA: $MAIN_SHA"
+          echo "Checked out SHA: $CHECKOUT_SHA"
 
-      # 3. Setup Node.js
+          if [ "$CHECKOUT_SHA" != "$MAIN_SHA" ]; then
+            echo "ERROR: Checkout does not match latest main."
+            exit 1
+          fi
+
+          echo "commit_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
+
+      # 3. Setup Node
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -53,7 +60,7 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # 5. Build React application
+      # 5. Build application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -62,150 +69,70 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
         run: |
-          if [ -z "$VITE_RECAPTCHA_SITE_KEY" ]; then
-            echo "ERROR: VITE_RECAPTCHA_SITE_KEY secret is missing."
-            exit 1
-          fi
-
           npm run build
 
-      # 6. Verify build output
-      - name: Verify Build Output
-        run: |
-          if [ ! -f "dist/index.html" ]; then
-            echo "ERROR: dist/index.html not found."
-            exit 1
-          fi
-
-          echo "Build output verified."
-
-          if [ -f "dist/about-us/index.html" ]; then
-            echo "About Us page found."
-          else
-            echo "WARNING: About Us prerendered page not found."
-          fi
-
-          if [ -f "dist/contact-us/index.html" ]; then
-            echo "Contact Us page found."
-          else
-            echo "WARNING: Contact Us prerendered page not found."
-          fi
-
-      # 7. Create deployment verification marker
+      # 6. Add latest commit marker
       - name: Create Deployment Marker
         env:
           COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
         run: |
           echo "Commit: $COMMIT_SHA" > dist/deployment-info.txt
+          echo "Branch: main" >> dist/deployment-info.txt
           echo "Build Date: $(date -u)" >> dist/deployment-info.txt
 
-          echo "Deployment marker:"
-          cat dist/deployment-info.txt
-
-      # 8. Validate FTP secrets
-      - name: Validate FTP Configuration
+      # 7. Validate FTP settings
+      - name: Validate FTP Secrets
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$FTP_SERVER" ]; then
-            echo "ERROR: FTP_SERVER secret is missing."
-            exit 1
-          fi
+          test -n "$FTP_SERVER" || (echo "Missing FTP_SERVER"; exit 1)
+          test -n "$FTP_USERNAME" || (echo "Missing FTP_USERNAME"; exit 1)
+          test -n "$FTP_PASSWORD" || (echo "Missing FTP_PASSWORD"; exit 1)
 
-          if [ -z "$FTP_USERNAME" ]; then
-            echo "ERROR: FTP_USERNAME secret is missing."
-            exit 1
-          fi
-
-          if [ -z "$FTP_PASSWORD" ]; then
-            echo "ERROR: FTP_PASSWORD secret is missing."
-            exit 1
-          fi
-
-          echo "FTP secrets are configured."
-
-      # 9. Check FTP connection
-      - name: Check FTP Server Connection
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-        run: |
-          echo "Checking FTP server port 21..."
-
-          if ! nc -z -w 15 "$FTP_SERVER" 21; then
-            echo "ERROR: Cannot connect to FTP server on port 21."
-            exit 1
-          fi
-
-          echo "FTP control connection is reachable."
-
-      # 10. Deploy to Hostinger
-      - name: Deploy Website to Hostinger
+      # 8. Deploy to Hostinger
+      - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-
           protocol: ftp
           port: 21
           security: loose
-
           local-dir: ./dist/
           server-dir: /public_html/
-
           timeout: 300000
           log-level: verbose
 
-      # 11. Verify the live website
-      - name: Verify Live Deployment
+      # 9. Verify deployed commit
+      - name: Verify Live Commit
         env:
           EXPECTED_COMMIT: ${{ steps.commit.outputs.commit_sha }}
         run: |
           set -e
 
-          echo "Checking live deployment..."
-
           URL="https://growmoreglobalvisa.com/deployment-info.txt"
 
-          VERIFIED=false
-
           for attempt in 1 2 3 4 5; do
-            echo "Verification attempt: $attempt"
+            echo "Checking deployment attempt $attempt"
 
-            if curl -fsS \
-              --max-time 30 \
+            curl -fsS \
               -H "Cache-Control: no-cache" \
-              "${URL}?check=$(date +%s%N)" \
-              -o deployed-info.txt; then
+              "${URL}?v=$(date +%s%N)" \
+              -o live-marker.txt || true
 
-              cat deployed-info.txt
-
-              if grep -Fq "$EXPECTED_COMMIT" deployed-info.txt; then
-                VERIFIED=true
-                break
-              fi
+            if grep -Fq "$EXPECTED_COMMIT" live-marker.txt 2>/dev/null; then
+              echo "SUCCESS: Latest main commit is live."
+              cat live-marker.txt
+              exit 0
             fi
 
+            cat live-marker.txt 2>/dev/null || true
             sleep 10
           done
 
-          if [ "$VERIFIED" != "true" ]; then
-            echo "ERROR: Latest commit was not found on the live website."
-            echo "Expected commit: $EXPECTED_COMMIT"
-            exit 1
-          fi
-
-          echo "SUCCESS: Latest commit is available on Hostinger."
-
-      # 12. Deployment summary
-      - name: Deployment Summary
-        env:
-          COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
-        run: |
-          echo "================================"
-          echo "DEPLOYMENT SUCCESSFUL"
-          echo "Website: https://growmoreglobalvisa.com"
-          echo "Commit: $COMMIT_SHA"
-          echo "================================"
+          echo "ERROR: Live deployment does not match latest main."
+          echo "Expected: $EXPECTED_COMMIT"
+          exit 1

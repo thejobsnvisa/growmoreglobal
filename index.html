@@ -1,79 +1,134 @@
+
 <!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Growmore Global Visa | Immigration &amp; Visa Consultants</title>
 
-  <!-- Default title: overridden by page-specific React Helmet -->
-  <title>Growmore Global Visa | Immigration Consultants</title>
-
-  <!-- Global SEO settings only -->
-  <meta
-    name="robots"
-    content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-  />
-  <meta name="author" content="Riddhi Upadhyay" />
-  <meta name="theme-color" content="#042325" />
-
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" />
-
-  <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
-
-  <!-- Font Awesome -->
-  <link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
-    media="print"
-    onload="this.media='all'"
-  />
-
-  <noscript>
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    <!-- SEO: Global settings only.
+         Page-specific title, description and canonical are handled by React Helmet. -->
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
     />
-  </noscript>
+    <meta name="author" content="Riddhi Upadhyay" />
+    <meta name="theme-color" content="#042325" />
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/svg+xml" href="/Logo.svg?v=3" />
-  <link rel="shortcut icon" type="image/svg+xml" href="/Logo.svg?v=3" />
-  <link rel="apple-touch-icon" href="/Logo.svg?v=3" />
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="preconnect"
+      href="https://fonts.gstatic.com"
+      crossorigin
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
 
-  <!-- SPA Redirect Handling -->
-  <script>
-    (function (l) {
-      if (l.search[1] === "/") {
-        var decoded = l.search
-          .slice(1)
-          .split("&")
-          .map(function (s) {
-            return s.replace(/~and~/g, "&");
-          })
-          .join("?");
+    <!-- Font Awesome -->
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
 
-        window.history.replaceState(
-          null,
-          null,
-          l.pathname.slice(0, -1) + decoded + l.hash
-        );
-      }
-    })(window.location);
-  </script>
+    <!-- Favicon -->
+    <link rel="icon" href="/Logo.svg?v=3" type="image/svg+xml" />
+    <link rel="shortcut icon" href="/Logo.svg?v=3" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/Logo.svg?v=3" />
 
-</head>
+    <!-- Google Tag Manager and Google Analytics -->
+    <!-- Skip analytics during React Snap prerendering -->
+    <script>
+      (function () {
+        var isPrerendering =
+          /ReactSnap|HeadlessChrome/i.test(navigator.userAgent);
 
-<body>
-  <div id="root"></div>
+        if (isPrerendering) {
+          return;
+        }
 
-  <!-- React Application -->
-  <script type="module" src="/src/main.jsx"></script>
-</body>
+        // Google Tag Manager
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || [];
+          w[l].push({
+            "gtm.start": new Date().getTime(),
+            event: "gtm.js"
+          });
 
+          var f = d.getElementsByTagName(s)[0];
+          var j = d.createElement(s);
+          var dl = l !== "dataLayer" ? "&l=" + l : "";
+
+          j.async = true;
+          j.src =
+            "https://www.googletagmanager.com/gtm.js?id=" +
+            i +
+            dl;
+
+          f.parentNode.insertBefore(j, f);
+        })(window, document, "script", "dataLayer", "GTM-5XP4GMDV");
+
+        // Google Analytics
+        var gaScript = document.createElement("script");
+        gaScript.async = true;
+        gaScript.src =
+          "https://www.googletagmanager.com/gtag/js?id=G-3DV6ZX6W9M";
+
+        document.head.appendChild(gaScript);
+
+        window.dataLayer = window.dataLayer || [];
+
+        function gtag() {
+          window.dataLayer.push(arguments);
+        }
+
+        window.gtag = gtag;
+
+        gtag("js", new Date());
+        gtag("config", "G-3DV6ZX6W9M");
+      })();
+    </script>
+
+    <!-- SPA Redirect Handling -->
+    <script>
+      (function (location) {
+        if (location.search[1] === "/") {
+          var decoded = location.search
+            .slice(1)
+            .split("&")
+            .map(function (s) {
+              return s.replace(/~and~/g, "&");
+            })
+            .join("?");
+
+          window.history.replaceState(
+            null,
+            null,
+            location.pathname.slice(0, -1) + decoded + location.hash
+          );
+        }
+      })(window.location);
+    </script>
+  </head>
+
+  <body>
+    <!-- Google Tag Manager (noscript) -->
+    <noscript>
+      <iframe
+        src="https://www.googletagmanager.com/ns.html?id=GTM-5XP4GMDV"
+        height="0"
+        width="0"
+        style="display: none; visibility: hidden"
+      ></iframe>
+    </noscript>
+
+    <div id="root"></div>
+
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
-

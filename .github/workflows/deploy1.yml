@@ -52,21 +52,24 @@ jobs:
           echo "Checking generated HTML files..."
 
           test -f dist/index.html
-
-          find dist -name "index.html" -type f
-
-          echo "HTML verification completed."
-
-      # Verify important SEO pages
-      - name: Verify Static SEO Pages
-        run: |
-          echo "Checking static SEO pages..."
-
           test -f dist/about-us/index.html
           test -f dist/contact-us/index.html
           test -f dist/services/work-visa/index.html
 
-          echo "SEO page verification completed."
+          echo "Generated HTML files:"
+          find dist -name "index.html" -type f
+
+          echo "Build verification completed."
+
+      # Verify SEO metadata before deployment
+      - name: Verify SEO Metadata
+        run: |
+          echo "Checking About Us SEO metadata..."
+
+          grep -i "Learn about Growmore Global Visa" dist/about-us/index.html
+          grep -i 'canonical' dist/about-us/index.html
+
+          echo "SEO metadata verification completed."
 
       # Deploy to Hostinger
       - name: Deploy to Hostinger
@@ -75,7 +78,7 @@ jobs:
           server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: /
+          server-dir: /public_html/
           local-dir: ./dist/
           protocol: ftp
           port: 21
@@ -83,4 +86,5 @@ jobs:
 
       # Deployment completed
       - name: Deployment Success
-        run: echo "Website successfully deployed to Hostinger!"
+        run: |
+          echo "Website successfully deployed to Hostinger!"

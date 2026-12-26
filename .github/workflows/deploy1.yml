@@ -49,6 +49,8 @@ jobs:
       # Verify generated HTML
       - name: Verify Generated HTML
         run: |
+          set -e
+
           echo "Checking generated HTML files..."
 
           test -f dist/index.html
@@ -64,12 +66,42 @@ jobs:
       # Verify SEO metadata before deployment
       - name: Verify SEO Metadata
         run: |
-          echo "Checking About Us SEO metadata..."
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
 
-          grep -i "Learn about Growmore Global Visa" dist/about-us/index.html
-          grep -i 'canonical' dist/about-us/index.html
+          const file = 'dist/about-us/index.html';
+          const html = fs.readFileSync(file, 'utf8');
 
-          echo "SEO metadata verification completed."
+          const titles = html.match(/<title\b[^>]*>.*?<\/title>/gi) || [];
+          const descriptions = html.match(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/gi) || [];
+          const canonicals = html.match(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>/gi) || [];
+
+          console.log('Title count:', titles.length);
+          console.log('Description count:', descriptions.length);
+          console.log('Canonical count:', canonicals.length);
+
+          if (titles.length !== 1) {
+            throw new Error('About Us must have exactly one title.');
+          }
+
+          if (descriptions.length !== 1) {
+            throw new Error('About Us must have exactly one meta description.');
+          }
+
+          if (canonicals.length !== 1) {
+            throw new Error('About Us must have exactly one canonical URL.');
+          }
+
+          if (!descriptions[0].includes('Learn about Growmore Global Visa')) {
+            throw new Error('Incorrect About Us meta description.');
+          }
+
+          if (!canonicals[0].includes('https://growmoreglobalvisa.com/about-us/')) {
+            throw new Error('Incorrect About Us canonical URL.');
+          }
+
+          console.log('SEO metadata verification passed.');
+          NODE
 
       # Deploy to Hostinger
       - name: Deploy to Hostinger

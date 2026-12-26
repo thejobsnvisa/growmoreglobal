@@ -61,9 +61,9 @@ const Footer = () => {
                 Services
               </h3>
               <ul className="space-y-2.5 text-[15px] lg:text-[17px] 2xl:text-[18px] text-teal-50">
-                <li><a href="/services/student-visa" className="hover:text-white transition-colors">Study Visa</a></li>
-                <li><a href="/services/work-visa" className="hover:text-white transition-colors">Work Visa</a></li>
-                <li><a href="/services/migration-visa" className="hover:text-white transition-colors">Migration Visa</a></li>
+                <li><a href="/services/student-visa/" className="hover:text-white transition-colors">Study Visa</a></li>
+                <li><a href="/services/work-visa/" className="hover:text-white transition-colors">Work Visa</a></li>
+                <li><a href="/services/migration-visa/" className="hover:text-white transition-colors">Migration Visa</a></li>
               </ul>
             </div>
 
@@ -72,9 +72,9 @@ const Footer = () => {
                 Quick Links
               </h3>
               <ul className="space-y-2.5 text-[15px] lg:lg:text-[17px] 2xl:text-[18px] text-teal-50">
-                <li><a href="/english-test" className="hover:text-white transition-colors">English Test</a></li>
-                <li><a href="/latest-update/blogs" className="hover:text-white transition-colors">Latest Update</a></li>
-                <li><a href="/contact-us" className="hover:text-white transition-colors">Contact Us</a></li>
+                <li><a href="/english-test/" className="hover:text-white transition-colors">English Test</a></li>
+                <li><a href="/latest-update/blogs/" className="hover:text-white transition-colors">Latest Update</a></li>
+                <li><a href="/contact-us/" className="hover:text-white transition-colors">Contact Us</a></li>
               </ul>
             </div>
 
@@ -83,10 +83,10 @@ const Footer = () => {
                 Useful Links
               </h3>
               <ul className="space-y-2.5 text-[15px] lg:lg:text-[17px] 2xl:text-[18px] text-teal-50">
-                <li><a href="/terms-services" className="hover:text-white transition-colors">Terms &amp; Services</a></li>
-                <li><a href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</a></li>
-                <li><a href="/cancellation-and-refund-policy" className="hover:text-white transition-colors">Cancellation &amp; Refund</a></li>
-                <li><a href="/Artificial-intelligence-use-policy" className="hover:text-white transition-colors">AI Use Policy</a></li>
+                <li><a href="/terms-services/" className="hover:text-white transition-colors">Terms &amp; Services</a></li>
+                <li><a href="/privacy-policy/" className="hover:text-white transition-colors">Privacy Policy</a></li>
+                <li><a href="/cancellation-and-refund-policy/" className="hover:text-white transition-colors">Cancellation &amp; Refund</a></li>
+                <li><a href="/artificial-intelligence-use-policy/" className="hover:text-white transition-colors">AI Use Policy</a></li>
               </ul>
             </div>
           </div>

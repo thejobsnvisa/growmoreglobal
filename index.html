@@ -10,6 +10,34 @@
     content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="author" content="Riddhi Upadhyay" />
   <meta name="theme-color" content="#042325" />
+  <title>Growmore Global</title>
+  <link rel="canonical" id="canonical-link" href="/" />
+
+  <script>
+    (function () {
+      var path = window.location.pathname.replace(/\/+$/, "") || "/";
+      var canonicalLink = document.getElementById("canonical-link");
+
+      if (canonicalLink) {
+        canonicalLink.href = window.location.origin + path;
+      }
+
+      var segments = path.split("/").filter(Boolean);
+      var pageName = segments
+        .map(function (segment) {
+          return segment
+            .replace(/[-_]+/g, " ")
+            .replace(/\b\w/g, function (letter) {
+              return letter.toUpperCase();
+            });
+        })
+        .join(" ");
+
+      document.title = pageName
+        ? pageName + " | Growmore Global"
+        : "Growmore Global";
+    })();
+  </script>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />

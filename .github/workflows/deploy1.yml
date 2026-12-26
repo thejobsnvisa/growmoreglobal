@@ -5,16 +5,15 @@ on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Cancel outdated runs when a newer deployment starts.
+# Do not interrupt an active FTP upload.
 concurrency:
   group: hostinger-production
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -23,33 +22,30 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest main branch
-      - name: Checkout Latest Main
+      # 1. Checkout main
+      - name: Checkout Main
         uses: actions/checkout@v4
         with:
           ref: refs/heads/main
           fetch-depth: 0
 
-      # 2. Verify latest main commit
-      - name: Verify Main Branch Commit
+      # 2. Fetch and select the latest main commit
+      - name: Select Latest Main Commit
         id: commit
+        shell: bash
         run: |
+          set -euo pipefail
+
           git fetch origin main
+          git checkout -B main origin/main
+          git reset --hard origin/main
 
-          MAIN_SHA=$(git rev-parse origin/main)
-          CHECKOUT_SHA=$(git rev-parse HEAD)
+          MAIN_SHA=$(git rev-parse HEAD)
 
-          echo "Latest main SHA: $MAIN_SHA"
-          echo "Checked out SHA: $CHECKOUT_SHA"
-
-          if [ "$CHECKOUT_SHA" != "$MAIN_SHA" ]; then
-            echo "ERROR: Checkout does not match latest main."
-            exit 1
-          fi
-
+          echo "Deploying commit: $MAIN_SHA"
           echo "commit_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
 
-      # 3. Setup Node
+      # 3. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -60,7 +56,27 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # 5. Build application
+      # 5. Validate required build secrets
+      - name: Validate Build Secrets
+        shell: bash
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
+          YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
+          NEWS_SHEET_URL: ${{ secrets.VITE_NEWS_SHEET_URL }}
+          BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
+          RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
+        run: |
+          set -euo pipefail
+
+          test -n "$YOUTUBE_API_KEY" || { echo "Missing VITE_YOUTUBE_API_KEY"; exit 1; }
+          test -n "$YOUTUBE_CHANNEL_ID" || { echo "Missing VITE_YOUTUBE_CHANNEL_ID"; exit 1; }
+          test -n "$NEWS_SHEET_URL" || { echo "Missing VITE_NEWS_SHEET_URL"; exit 1; }
+          test -n "$BLOGS_SHEET_URL" || { echo "Missing VITE_BLOGS_SHEET_URL"; exit 1; }
+          test -n "$RECAPTCHA_SITE_KEY" || { echo "Missing VITE_RECAPTCHA_SITE_KEY"; exit 1; }
+
+          echo "All required build secrets are available."
+
+      # 6. Build application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -68,30 +84,52 @@ jobs:
           VITE_NEWS_SHEET_URL: ${{ secrets.VITE_NEWS_SHEET_URL }}
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
-        run: |
-          npm run build
+        run: npm run build
 
-      # 6. Add latest commit marker
+      # 7. Verify generated files
+      - name: Verify Build Output
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f dist/index.html || { echo "Missing dist/index.html"; exit 1; }
+          test -f dist/about-us/index.html || { echo "Missing About Us prerendered page"; exit 1; }
+          test -f dist/deployment-info.txt && exit 1 || true
+
+          echo "Build output verified."
+          echo "Generated files:"
+          find dist -maxdepth 2 -type f | head -50
+
+      # 8. Add deployment marker
       - name: Create Deployment Marker
         env:
           COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
         run: |
-          echo "Commit: $COMMIT_SHA" > dist/deployment-info.txt
-          echo "Branch: main" >> dist/deployment-info.txt
-          echo "Build Date: $(date -u)" >> dist/deployment-info.txt
+          {
+            echo "Commit: $COMMIT_SHA"
+            echo "Branch: main"
+            echo "Build Date: $(date -u)"
+          } > dist/deployment-info.txt
 
-      # 7. Validate FTP settings
+          cat dist/deployment-info.txt
+
+      # 9. Validate FTP secrets
       - name: Validate FTP Secrets
+        shell: bash
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          test -n "$FTP_SERVER" || (echo "Missing FTP_SERVER"; exit 1)
-          test -n "$FTP_USERNAME" || (echo "Missing FTP_USERNAME"; exit 1)
-          test -n "$FTP_PASSWORD" || (echo "Missing FTP_PASSWORD"; exit 1)
+          set -euo pipefail
 
-      # 8. Deploy to Hostinger
+          test -n "$FTP_SERVER" || { echo "Missing FTP_SERVER"; exit 1; }
+          test -n "$FTP_USERNAME" || { echo "Missing FTP_USERNAME"; exit 1; }
+          test -n "$FTP_PASSWORD" || { echo "Missing FTP_PASSWORD"; exit 1; }
+
+          echo "FTP credentials are configured."
+
+      # 10. Deploy to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -106,33 +144,39 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      # 9. Verify deployed commit
-      - name: Verify Live Commit
+      # 11. Verify live deployment
+      - name: Verify Live Deployment
+        shell: bash
         env:
           EXPECTED_COMMIT: ${{ steps.commit.outputs.commit_sha }}
         run: |
-          set -e
+          set -euo pipefail
 
           URL="https://growmoreglobalvisa.com/deployment-info.txt"
 
           for attempt in 1 2 3 4 5; do
-            echo "Checking deployment attempt $attempt"
+            echo "Checking live deployment: attempt $attempt"
+
+            rm -f live-marker.txt
 
             curl -fsS \
-              -H "Cache-Control: no-cache" \
+              --max-time 30 \
+              -H "Cache-Control: no-cache, no-store" \
               "${URL}?v=$(date +%s%N)" \
               -o live-marker.txt || true
 
             if grep -Fq "$EXPECTED_COMMIT" live-marker.txt 2>/dev/null; then
-              echo "SUCCESS: Latest main commit is live."
+              echo "SUCCESS: Expected commit is live."
               cat live-marker.txt
               exit 0
             fi
 
+            echo "Live commit does not match expected commit."
             cat live-marker.txt 2>/dev/null || true
+
             sleep 10
           done
 
-          echo "ERROR: Live deployment does not match latest main."
-          echo "Expected: $EXPECTED_COMMIT"
+          echo "ERROR: Live deployment verification failed."
+          echo "Expected commit: $EXPECTED_COMMIT"
           exit 1

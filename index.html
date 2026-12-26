@@ -73,6 +73,104 @@
 
   <!-- React Application -->
   <script type="module" src="/src/main.jsx"></script>
+</body><!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Growmore Global Visa &amp; Visa Consultants</title>
+
+  <!-- SEO -->
+  <meta
+    name="robots"
+    content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+  />
+  <meta name="author" content="Riddhi Upadhyay" />
+  <meta name="theme-color" content="#042325" />
+
+  <!--
+    IMPORTANT SEO RULES:
+    1. Do not add a fixed canonical URL here.
+    2. Do not add a fixed og:url here.
+    3. Do not add page-specific meta descriptions here.
+    4. Each React page manages its own SEO using react-helmet-async.
+    5. A dynamic canonical fallback is added below for the initial HTML response.
+  -->
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Font Awesome -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    media="print"
+    onload="this.media='all'"
+  />
+
+  <noscript>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+  </noscript>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/Logo.svg?v=3" />
+  <link rel="shortcut icon" type="image/svg+xml" href="/Logo.svg?v=3" />
+  <link rel="apple-touch-icon" href="/Logo.svg?v=3" />
+
+  <!-- SPA Redirect Handling -->
+  <script>
+    (function (l) {
+      if (l.search[1] === "/") {
+        var decoded = l.search
+          .slice(1)
+          .split("&")
+          .map(function (s) {
+            return s.replace(/~and~/g, "&");
+          })
+          .join("?");
+
+        window.history.replaceState(
+          null,
+          null,
+          l.pathname.slice(0, -1) + decoded + l.hash
+        );
+      }
+    })(window.location);
+  </script>
+
+  <!-- Dynamic canonical fallback for the initial HTML response -->
+  <script>
+    (function () {
+      var canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      canonical.href =
+        window.location.origin +
+        window.location.pathname.replace(/\/+$/, "") +
+        (window.location.pathname === "/" ? "/" : "");
+
+      document.head.appendChild(canonical);
+    })();
+  </script>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <!-- React Application -->
+  <script type="module" src="/src/main.jsx"></script>
 </body>
+
+</html>
 
 </html>

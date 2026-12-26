@@ -74,7 +74,7 @@ const Footer = () => {
               <ul className="space-y-2.5 text-[15px] lg:lg:text-[17px] 2xl:text-[18px] text-teal-50">
                 <li><a href="/english-test" className="hover:text-white transition-colors">English Test</a></li>
                 <li><a href="/latest-update/blogs" className="hover:text-white transition-colors">Latest Update</a></li>
-                <li><a href="/contact" className="hover:text-white transition-colors">Contact Us</a></li>
+                <li><a href="/contact-us" className="hover:text-white transition-colors">Contact Us</a></li>
               </ul>
             </div>
 

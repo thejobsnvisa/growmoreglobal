@@ -152,22 +152,18 @@ jobs:
 
       # 9. Deploy website to Hostinger
       - name: Deploy Website to Hostinger
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: 145.223.17.63
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-
-          protocol: ftp
-          port: 21
-          security: loose
-          timeout: 300000
-
-          local-dir: ./dist/
-          server-dir: /public_html/
-
-          log-level: verbose
-
+  uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+  with:
+    server: 145.223.17.63
+    username: ${{ secrets.FTP_USERNAME }}
+    password: ${{ secrets.FTP_PASSWORD }}
+    protocol: ftp
+    port: 21
+    security: loose
+    timeout: 300000
+    local-dir: ./dist/
+    server-dir: /public_html/
+    log-level: verbose
       # 10. Verify live deployment
       - name: Verify Live Website
         env:

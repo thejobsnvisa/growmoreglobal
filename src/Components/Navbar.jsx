@@ -24,7 +24,7 @@ const Navbar = () => {
 
     {
       name: "About Us",
-      path: "/about-us",
+      path: "/about-us/",
     },
 
     {
@@ -32,30 +32,30 @@ const Navbar = () => {
       dropdown: [
         {
           name: "Student Visa",
-          path: "/services/student-visa",
+          path: "/services/student-visa/",
         },
         {
           name: "Work Visa",
-          path: "/services/work-visa",
+          path: "/services/work-visa/",
         },
         {
           name: "Migration Visa",
-          path: "/services/migration-visa",
+          path: "/services/migration-visa/",
         },
         {
           name: "Visitor Visa",
-          path: "/services/visitor-visa",
+          path: "/services/visitor-visa/",
         },
         {
           name: "Dependent Visa",
-          path: "/services/dependent-visa",
+          path: "/services/dependent-visa/",
         },
       ],
     },
 
     {
       name: "English Test",
-      path: "/english-test",
+      path: "/english-test/",
     },
 
     {
@@ -64,12 +64,12 @@ const Navbar = () => {
         {
           name: "Australia",
           path:
-            "/migration-assessment/points-calculator-australia",
+            "/migration-assessment/points-calculator-australia/",
         },
         {
           name: "Canada",
           path:
-            "/migration-assessment/points-calculator-canada",
+            "/migration-assessment/points-calculator-canada/",
         },
       ],
     },

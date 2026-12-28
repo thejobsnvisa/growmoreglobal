@@ -1,8 +1,10 @@
+
 name: Deploy Latest Build to Hostinger FTP
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
 
   workflow_dispatch:
 
@@ -17,28 +19,28 @@ jobs:
   build_site:
     name: Build React Application
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
-      # 1. Checkout latest master commit
-      - name: Checkout
+      # 1. Checkout the exact commit that triggered this workflow
+      - name: Checkout Latest Commit
         uses: actions/checkout@v4
         with:
-          ref: master
-          fetch-depth: 0
+          fetch-depth: 1
 
       # 2. Setup Node.js
-      - name: Install Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
       # 3. Install dependencies
-      - name: Install dependencies
+      - name: Install Dependencies
         run: npm ci
 
       # 4. Build React application
-      - name: Build React App
+      - name: Build React Application
         env:
           VITE_API_KEY: ${{ secrets.VITE_API_KEY }}
           VITE_CHANNEL_ID: ${{ secrets.VITE_CHANNEL_ID }}
@@ -47,26 +49,89 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Verify production build
-      - name: Verify Build
+      # 5. Verify production build and JavaScript assets
+      - name: Verify Production Build
         run: |
+          set -e
+
           if [ ! -f dist/index.html ]; then
-            echo "Build failed: dist/index.html not found"
+            echo "ERROR: dist/index.html not found."
             exit 1
           fi
 
-          echo "Production build generated successfully."
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from urllib.parse import urlparse
+
+          dist = Path("dist")
+          html = (dist / "index.html").read_text(encoding="utf-8")
+
+          if "/src/main.jsx" in html:
+              raise SystemExit(
+                  "ERROR: Production HTML references /src/main.jsx"
+              )
+
+          class ScriptParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.sources = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      src = dict(attrs).get("src")
+                      if src:
+                          self.sources.append(src)
+
+          parser = ScriptParser()
+          parser.feed(html)
+
+          local_scripts = []
+
+          for src in parser.sources:
+              parsed = urlparse(src)
+
+              if parsed.scheme or parsed.netloc:
+                  continue
+
+              path = parsed.path.lstrip("/")
+              if not path:
+                  continue
+
+              asset = dist / path
+
+              if not asset.is_file():
+                  raise SystemExit(
+                      f"ERROR: JavaScript file missing from build: {src}"
+                  )
+
+              local_scripts.append(src)
+              print(f"Verified JavaScript: {src}")
+
+          if not local_scripts:
+              raise SystemExit(
+                  "ERROR: No local production JavaScript found."
+              )
+
+          print("Production HTML and JavaScript assets verified.")
+          PY
+
+          echo "Production build contents:"
           ls -lah dist/
+          echo "JavaScript assets:"
+          ls -lah dist/assets/*.js
 
       # 6. Add deployment commit marker
       - name: Add Deployment Marker
+        env:
+          COMMIT: ${{ github.sha }}
         run: |
           python3 - <<'PY'
           import os
           import re
 
           path = "dist/index.html"
-          commit = os.environ["GITHUB_SHA"]
+          commit = os.environ["COMMIT"]
 
           with open(path, "r", encoding="utf-8") as f:
               html = f.read()
@@ -77,20 +142,22 @@ jobs:
               html
           )
 
-          marker = f'<meta name="deployment-commit" content="{commit}">'
+          marker = (
+              f'<meta name="deployment-commit" content="{commit}">'
+          )
 
           if "</head>" not in html:
-              raise SystemExit("Closing head tag not found")
+              raise SystemExit("ERROR: Closing head tag not found.")
 
           html = html.replace("</head>", marker + "\n</head>", 1)
 
           with open(path, "w", encoding="utf-8") as f:
               f.write(html)
 
-          print("Build commit:", commit)
+          print("Deployment commit:", commit)
           PY
 
-      # 7. Upload production build as artifact
+      # 7. Upload production build artifact
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -113,29 +180,45 @@ jobs:
           name: production-build
           path: dist/
 
-      # 9. Verify downloaded build
+      # 9. Verify downloaded artifact
       - name: Verify Downloaded Build
         run: |
-          test -f dist/index.html || {
-            echo "Production index.html missing"
-            exit 1
-          }
+          set -e
 
-          echo "Downloaded production build successfully."
+          test -f dist/index.html
+
+          if grep -q '/src/main.jsx' dist/index.html; then
+            echo "ERROR: Source entry point found in production HTML."
+            exit 1
+          fi
+
           grep -F "deployment-commit" dist/index.html
 
-      # 10. Test FTP connection
+          echo "Production artifact is ready for deployment."
+          ls -lah dist/
+
+      # 10. Test Hostinger FTP connection
       - name: Test Hostinger FTP Connection
         env:
           FTP_HOST: ${{ secrets.FTP_SERVER }}
         run: |
+          set -e
+
+          if [ -z "$FTP_HOST" ]; then
+            echo "ERROR: FTP_SERVER secret is missing."
+            exit 1
+          fi
+
           sudo apt-get update -qq
           sudo apt-get install -y netcat-openbsd
 
-          echo "Testing FTP connection: $FTP_HOST:21"
+          echo "Testing FTP connection to $FTP_HOST:21"
+
           nc -vz -w 20 "$FTP_HOST" 21
 
-      # 11. Deploy to Hostinger
+          echo "FTP port 21 is reachable."
+
+      # 11. Deploy production build to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -150,31 +233,44 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      # 12. Verify live website
+      # 12. Verify latest deployment on live website
       - name: Verify Live Deployment
         env:
           COMMIT: ${{ github.sha }}
         run: |
+          set -e
+
           URL="https://growmoreglobalvisa.com/"
 
           for attempt in $(seq 1 10); do
-            echo "Checking deployment: $attempt/10"
+            echo "Checking live deployment: $attempt/10"
 
-            HTML=$(curl -sSL --compressed \
+            HTML=$(curl -fsSL --compressed \
               --connect-timeout 20 \
               --max-time 60 \
               -H "Cache-Control: no-cache, no-store, must-revalidate" \
-              "${URL}?deployment_check=${COMMIT}_${attempt}")
+              "${URL}?deployment_check=${COMMIT}_${attempt}") || {
+                echo "Website request failed. Retrying..."
+                sleep 10
+                continue
+              }
 
             if echo "$HTML" | grep -Fq \
               "<meta name=\"deployment-commit\" content=\"${COMMIT}\">"; then
-              echo "SUCCESS: Latest build is live."
+
+              echo "SUCCESS: Latest commit is live."
+
+              if echo "$HTML" | grep -q '/src/main.jsx'; then
+                echo "WARNING: Live HTML still references /src/main.jsx."
+                exit 1
+              fi
+
               exit 0
             fi
 
+            echo "Latest commit marker not found. Retrying..."
             sleep 10
           done
 
-          echo "ERROR: Latest build is not visible on the live website."
+          echo "ERROR: Latest production build is not visible."
           exit 1
-```

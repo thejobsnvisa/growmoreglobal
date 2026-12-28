@@ -1,5 +1,5 @@
 
-name: Deploy Latest Build to Hostinger FTP
+name: Deploy Latest Build to Hostinger
 
 on:
   push:
@@ -22,24 +22,18 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      # 1. Checkout the exact commit that triggered this workflow
       - name: Checkout Latest Main
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
 
-      # 2. Install Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Build production application
       - name: Build React Application
         env:
           VITE_API_KEY: ${{ secrets.VITE_API_KEY }}
@@ -49,25 +43,23 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Verify production build
       - name: Verify Production Build
         run: |
           python3 - <<'PY'
           import os
-          import re
           import sys
           from html.parser import HTMLParser
 
           html_file = "dist/index.html"
 
           if not os.path.isfile(html_file):
-              sys.exit("ERROR: dist/index.html was not generated.")
+              sys.exit("ERROR: dist/index.html not found.")
 
-          with open(html_file, "r", encoding="utf-8") as f:
+          with open(html_file, encoding="utf-8") as f:
               html = f.read()
 
           if "/src/main.jsx" in html:
-              sys.exit("ERROR: Production HTML references /src/main.jsx.")
+              sys.exit("ERROR: Production HTML references source main.jsx.")
 
           class ScriptParser(HTMLParser):
               def __init__(self):
@@ -77,32 +69,29 @@ jobs:
               def handle_starttag(self, tag, attrs):
                   if tag == "script":
                       src = dict(attrs).get("src")
-                      if src and not src.startswith(("http://", "https://", "//")):
+                      if src and src.startswith("/"):
                           self.scripts.append(src.split("?")[0])
 
           parser = ScriptParser()
           parser.feed(html)
 
           if not parser.scripts:
-              sys.exit("ERROR: No local JavaScript bundle found in dist/index.html.")
+              sys.exit("ERROR: No production JavaScript bundle found.")
 
           for src in parser.scripts:
-              asset_path = os.path.join("dist", src.lstrip("/"))
-              if not os.path.isfile(asset_path):
-                  sys.exit(f"ERROR: JavaScript asset missing: {asset_path}")
+              path = os.path.join("dist", src.lstrip("/"))
+              if not os.path.isfile(path):
+                  sys.exit(f"ERROR: Missing JavaScript bundle: {path}")
 
-          print("Production HTML verified.")
-          print("JavaScript assets verified:")
+          print("Production build verified successfully.")
           for src in parser.scripts:
-              print(f" - {src}")
-
-          if not os.path.isdir("dist/assets"):
-              sys.exit("ERROR: dist/assets directory is missing.")
-
-          print("Production build verification successful.")
+              print("Verified:", src)
           PY
 
-      # 6. Add commit marker to production HTML
+          echo "Build contents:"
+          ls -lah dist/
+          ls -lah dist/assets/
+
       - name: Add Deployment Commit Marker
         env:
           COMMIT: ${{ github.sha }}
@@ -113,24 +102,23 @@ jobs:
           path = "dist/index.html"
           commit = os.environ["COMMIT"]
 
-          with open(path, "r", encoding="utf-8") as f:
+          with open(path, encoding="utf-8") as f:
               html = f.read()
 
           marker = f'<meta name="deployment-commit" content="{commit}">'
 
-          if "</head>" in html:
-              html = html.replace("</head>", marker + "\n</head>", 1)
-          else:
-              raise SystemExit("ERROR: Could not find closing head tag.")
+          if "</head>" not in html:
+              raise SystemExit("ERROR: Closing head tag not found.")
+
+          html = html.replace("</head>", marker + "\n</head>", 1)
 
           with open(path, "w", encoding="utf-8") as f:
               f.write(html)
 
-          print(f"Deployment marker added: {commit}")
+          print("Deployment marker added:", commit)
           PY
 
-      # 7. Save production build
-      - name: Upload Production Build Artifact
+      - name: Upload Production Build
         uses: actions/upload-artifact@v4
         with:
           name: production-build
@@ -139,26 +127,26 @@ jobs:
           retention-days: 1
 
   deploy:
-    name: Deploy to Hostinger
+    name: Deploy to Hostinger FTP
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 30
 
     steps:
-      # 1. Download production build
       - name: Download Production Build
         uses: actions/download-artifact@v4
         with:
           name: production-build
           path: dist/
 
-      # 2. Verify FTP credentials are available
-      - name: Check FTP Configuration
+      - name: Validate FTP Configuration
         env:
           FTP_HOST: ${{ secrets.FTP_SERVER }}
           FTP_USER: ${{ secrets.FTP_USERNAME }}
           FTP_PASS: ${{ secrets.FTP_PASSWORD }}
         run: |
+          FTP_HOST="$(printf '%s' "$FTP_HOST" | tr -d '[:space:]')"
+
           if [ -z "$FTP_HOST" ]; then
             echo "ERROR: FTP_SERVER secret is empty."
             exit 1
@@ -175,21 +163,19 @@ jobs:
           fi
 
           echo "FTP configuration is available."
-          echo "FTP server: $FTP_HOST"
+          echo "FTP host: $FTP_HOST"
 
-      # 3. Test FTP network connection
+          echo "FTP_HOST=$FTP_HOST" >> "$GITHUB_ENV"
+
       - name: Test Hostinger FTP Connection
-        env:
-          FTP_HOST: ${{ secrets.FTP_SERVER }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y netcat-openbsd
 
           echo "Testing FTP connection to $FTP_HOST on port 21..."
 
-          nc -vz -w 20 "$FTP_HOST" 21
+          nc -4 -vz -w 20 "$FTP_HOST" 21
 
-      # 4. Deploy dist folder to Hostinger
       - name: Deploy Production Files to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -204,17 +190,16 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      # 5. Verify live deployment
-      - name: Verify Live Website Deployment
+      - name: Verify Live Deployment
         env:
           COMMIT: ${{ github.sha }}
         run: |
           URL="https://growmoreglobalvisa.com/"
 
-          echo "Checking live website..."
+          echo "Checking live deployment..."
 
           for attempt in $(seq 1 10); do
-            echo "Verification attempt $attempt..."
+            echo "Attempt $attempt..."
 
             curl -fsSL \
               -H "Cache-Control: no-cache" \
@@ -231,6 +216,6 @@ jobs:
             sleep 10
           done
 
-          echo "ERROR: Live website does not contain the latest deployment marker."
-          echo "Check Hostinger FTP destination and public_html directory."
+          echo "ERROR: Latest deployment marker not found."
+          echo "Check FTP destination and Hostinger public_html directory."
           exit 1

@@ -1,5 +1,4 @@
-```yaml
-name: Deploy React App to Hostinger
+name: Deploy Latest Main to Hostinger
 
 on:
   push:
@@ -11,35 +10,57 @@ on:
 permissions:
   contents: read
 
+# Cancel older runs when a newer deployment starts.
 concurrency:
   group: hostinger-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
-    name: Build and Deploy to Hostinger
+    name: Build Latest Main and Deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       # 1. Checkout repository
-      - name: Checkout repository
+      - name: Checkout latest main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          clean: true
 
-      # 2. Setup Node.js
+      # 2. Fetch latest main commit
+      - name: Get latest main commit
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          git reset --hard origin/main
+
+          echo "================================"
+          echo "LATEST MAIN COMMIT"
+          echo "================================"
+          git log -1 --format="Commit: %H%nMessage: %s%nDate: %cI"
+          echo "================================"
+
+          echo "BUILD_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      # 3. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 3. Install dependencies
+      # 4. Install dependencies
       - name: Install dependencies
         run: npm ci
 
-      # 4. Build production website
-      - name: Build production website
-        run: npm run build
+      # 5. Build latest production code
+      - name: Build latest production website
+        run: |
+          echo "Building commit: $BUILD_COMMIT"
+          npm run build
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
@@ -47,28 +68,26 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
 
-      # 5. Verify build output
-      - name: Verify build
+      # 6. Verify build
+      - name: Verify production build
         run: |
-          if [ ! -f "dist/index.html" ]; then
-            echo "ERROR: Production index.html not found."
+          test -f dist/index.html || {
+            echo "ERROR: dist/index.html missing"
             exit 1
-          fi
+          }
 
-          echo "Production build successful."
+          echo "Build completed successfully."
           ls -lah dist/
 
-      # 6. Add deployment commit marker
+      # 7. Add exact commit marker
       - name: Add deployment marker
-        env:
-          COMMIT_SHA: ${{ github.sha }}
         run: |
           python3 - <<'PY'
           import os
           import re
 
           path = "dist/index.html"
-          commit = os.environ["COMMIT_SHA"]
+          commit = os.environ["BUILD_COMMIT"]
 
           with open(path, "r", encoding="utf-8") as f:
               html = f.read()
@@ -82,35 +101,39 @@ jobs:
           marker = f'<meta name="deployment-commit" content="{commit}">'
 
           if "</head>" not in html:
-              raise SystemExit("ERROR: Closing head tag not found.")
+              raise SystemExit("Closing head tag not found.")
 
-          html = html.replace("</head>", f"  {marker}\n</head>", 1)
+          html = html.replace("</head>", marker + "\n</head>", 1)
 
           with open(path, "w", encoding="utf-8") as f:
               f.write(html)
 
-          print(f"Deployment marker added: {commit}")
+          print("Deployment marker:", commit)
           PY
 
-      # 7. Test FTP connectivity
-      - name: Test Hostinger FTP connectivity
+      # 8. Confirm build commit
+      - name: Confirm latest build commit
+        run: |
+          echo "================================"
+          echo "COMMIT BEING DEPLOYED"
+          echo "$BUILD_COMMIT"
+          echo "================================"
+
+          grep -F "deployment-commit" dist/index.html
+
+      # 9. Test FTP connection
+      - name: Test Hostinger FTP connection
         env:
           FTP_HOST: ${{ secrets.FTP_SERVER }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y netcat-openbsd
 
-          echo "Testing FTP hostname: $FTP_HOST"
+          echo "Testing FTP: $FTP_HOST:21"
 
-          if nc -vz -w 20 "$FTP_HOST" 21; then
-            echo "FTP port 21 is reachable."
-          else
-            echo "ERROR: Cannot connect to FTP port 21."
-            echo "Check Hostinger firewall, FTP service and network restrictions."
-            exit 1
-          fi
+          nc -vz -w 20 "$FTP_HOST" 21
 
-      # 8. Deploy to Hostinger
+      # 10. Deploy latest build
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -121,4 +144,36 @@ jobs:
           port: 21
           security: loose
           local-dir: ./dist/
-          server-dir: /public_html
+          server-dir: /public_html/
+          timeout: 300000
+          log-level: verbose
+
+      # 11. Verify live website
+      - name: Verify latest deployment
+        run: |
+          URL="https://growmoreglobalvisa.com/"
+
+          echo "Expected commit: $BUILD_COMMIT"
+
+          for attempt in $(seq 1 10); do
+            echo "Attempt $attempt/10"
+
+            HTML=$(curl -sSL --compressed \
+              --connect-timeout 20 \
+              --max-time 60 \
+              -H "Cache-Control: no-cache, no-store, must-revalidate" \
+              "${URL}?deployment_check=${BUILD_COMMIT}_${attempt}")
+
+            if echo "$HTML" | grep -Fq \
+              "<meta name=\"deployment-commit\" content=\"${BUILD_COMMIT}\">"; then
+              echo "SUCCESS: Latest main commit is live."
+              exit 0
+            fi
+
+            echo "Latest commit not visible yet."
+            sleep 10
+          done
+
+          echo "ERROR: Latest commit is not visible on the live website."
+          exit 1
+```

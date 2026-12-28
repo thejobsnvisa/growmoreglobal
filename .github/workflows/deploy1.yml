@@ -49,6 +49,7 @@ jobs:
 
       # 5. Verify build output
       - name: Verify Build Files
+        shell: bash
         run: |
           set -e
 
@@ -58,11 +59,13 @@ jobs:
           fi
 
           echo "Build completed successfully."
-          echo "Build output:"
           ls -lah dist/
 
-           - name: Add Deployment Marker
+      # 6. Add unique deployment marker
+      - name: Add Deployment Marker
         shell: bash
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -e
 
@@ -73,11 +76,20 @@ jobs:
           index = Path("dist/index.html")
           html = index.read_text(encoding="utf-8")
 
-          commit = os.environ["GITHUB_SHA"]
+          commit = os.environ["EXPECTED_COMMIT"]
           marker = f'<meta name="deployment-commit" content="{commit}">'
 
           if "</head>" not in html:
               raise SystemExit("ERROR: Closing head tag not found.")
+
+          # Remove an older marker before adding the new one.
+          import re
+          html = re.sub(
+              r'<meta\s+name=["\']deployment-commit["\'][^>]*>',
+              '',
+              html,
+              flags=re.IGNORECASE
+          )
 
           html = html.replace("</head>", f"  {marker}\n</head>", 1)
 
@@ -87,11 +99,10 @@ jobs:
           print(marker)
           PY
 
+          echo "Checking build marker..."
           grep -F "deployment-commit" dist/index.html
-        env:
-          GITHUB_SHA: ${{ github.sha }}
 
-      # 7. Deploy to Hostinger
+      # 7. Upload website to Hostinger
       - name: Upload Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -109,7 +120,8 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-                - name: Verify Live Deployment
+      # 8. Verify live deployment
+      - name: Verify Live Deployment
         shell: bash
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
@@ -121,6 +133,8 @@ jobs:
           echo "================================"
           echo "LIVE DEPLOYMENT VERIFICATION"
           echo "================================"
+
+          echo "Expected commit: ${EXPECTED_COMMIT}"
 
           for attempt in {1..10}; do
 
@@ -141,52 +155,49 @@ jobs:
 
             if [ "${HTTP_STATUS}" = "200" ]; then
 
-              LIVE_COMMIT=$(python3 -c '
-          from html.parser import HTMLParser
+              if grep -Fq \
+                "name=\"deployment-commit\" content=\"${EXPECTED_COMMIT}\"" \
+                live.html; then
 
-          class Parser(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.commit = None
-
-              def handle_starttag(self, tag, attrs):
-                  if tag == "meta":
-                      attrs = dict(attrs)
-                      if attrs.get("name") == "deployment-commit":
-                          self.commit = attrs.get("content")
-
-          parser = Parser()
-          with open("live.html", encoding="utf-8") as f:
-              parser.feed(f.read())
-
-          print(parser.commit or "")
-          ')
-
-              echo "Live commit: ${LIVE_COMMIT}"
-
-              if [ "${LIVE_COMMIT}" = "${EXPECTED_COMMIT}" ]; then
                 echo ""
                 echo "SUCCESS: Latest deployment is LIVE."
+                echo "Verified commit: ${EXPECTED_COMMIT}"
+
+                echo ""
+                echo "Live page title:"
+                grep -o '<title>[^<]*</title>' live.html || true
+
                 exit 0
               fi
 
-              echo "Expected commit not found."
+              echo "Latest deployment marker not found."
+
+              echo "Current live deployment marker:"
+              grep -o 'name="deployment-commit" content="[^"]*"' \
+                live.html || true
+
+            else
+              echo "Website returned HTTP ${HTTP_STATUS}."
             fi
 
             sleep 10
           done
 
           echo ""
-          echo "ERROR: Live deployment verification failed."
-          echo "Expected: ${EXPECTED_COMMIT}"
-          echo "Received: ${LIVE_COMMIT:-NOT FOUND}"
+          echo "================================"
+          echo "LIVE DEPLOYMENT VERIFICATION FAILED"
+          echo "================================"
+
+          echo "Expected commit: ${EXPECTED_COMMIT}"
 
           echo ""
           echo "Live response headers:"
-          curl -sSI "${URL}" | grep -iE \
-            'HTTP/|server:|last-modified:|etag:|age:|cache' || true
 
-          exit 1
-          echo "the expected deployment."
+          curl -sSI "https://growmoreglobalvisa.com/" \
+            | grep -iE \
+              'HTTP/|server:|last-modified:|etag:|age:|cache' || true
+
+          echo ""
+          echo "The live website is not serving the expected deployment."
 
           exit 1

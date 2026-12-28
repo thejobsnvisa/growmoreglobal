@@ -1,10 +1,11 @@
 
-name: Deploy React App to Hostinger
+name: Deploy React App to Hostinger via SFTP
 
 on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -45,12 +46,10 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Validate production files
-      - name: Validate Production Build
+      # 5. Validate production build
+      - name: Verify Production Build
         run: |
           set -e
-
-          echo "Checking production build..."
 
           test -f dist/index.html
           test -d dist/assets
@@ -61,17 +60,12 @@ jobs:
           fi
 
           if ! grep -qE '/assets/[^"]+\.js' dist/index.html; then
-            echo "ERROR: Production JavaScript bundle not found."
+            echo "ERROR: Production JavaScript bundle missing."
             exit 1
           fi
 
-          echo "Production HTML references:"
-          grep -Eo '(src|href)="[^"]+"' dist/index.html | head -30
-
-          echo "Production assets:"
-          find dist/assets -maxdepth 1 -type f
-
-          echo "Build validation successful."
+          echo "Production build verified."
+          find dist/assets -maxdepth 1 -type f | head -30
 
       # 6. Add deployment marker
       - name: Add Deployment Marker
@@ -91,117 +85,107 @@ jobs:
             ''
           );
 
-          const marker = `<!-- DEPLOYMENT_COMMIT: ${commit} -->`;
+          const marker =
+            `<!-- DEPLOYMENT_COMMIT: ${commit} -->`;
 
-          if (html.includes('</head>')) {
-            html = html.replace('</head>', `${marker}\n</head>`);
-          } else {
-            html += `\n${marker}\n`;
-          }
+          html = html.replace(
+            '</head>',
+            `${marker}\n</head>`
+          );
 
           fs.writeFileSync(file, html);
 
           console.log(`Deployment marker: ${commit}`);
           NODE
 
-      # 7. Verify deployment marker
-      - name: Verify Build
+      # 7. Verify marker
+      - name: Verify Build Marker
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          set -e
-
           grep -q "$EXPECTED_COMMIT" dist/index.html
-
           echo "Build marker verified."
 
-      # 8. Test FTP connection
-      - name: Test Hostinger FTP Connection
+      # 8. Test SFTP connection
+      - name: Test Hostinger SFTP Connection
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
         run: |
-          echo "Testing Hostinger FTP connection..."
+          set -e
 
-          for attempt in {1..5}; do
-            echo "Attempt: $attempt"
+          if [ -z "$SFTP_HOST" ]; then
+            echo "ERROR: SFTP_HOST secret is missing."
+            exit 1
+          fi
 
-            if timeout 15 bash -c \
-              '</dev/tcp/145.223.17.63/21' 2>/dev/null; then
-              echo "FTP connection successful."
-              exit 0
-            fi
+          echo "Testing Hostinger SFTP connectivity..."
 
-            sleep 10
-          done
+          if timeout 20 bash -c \
+            ':</dev/tcp/$SFTP_HOST/$SFTP_PORT' 2>/dev/null; then
+            echo "SFTP port is reachable."
+          else
+            echo "ERROR: SFTP port is unreachable."
+            exit 1
+          fi
 
-          echo "ERROR: Hostinger FTP connection failed."
-          exit 1
-
-      # 9. Deploy production files
+      # 9. Deploy through SFTP
       - name: Deploy Website to Hostinger
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: pressidium/lftp-mirror-action@v1
         with:
-          server: 145.223.17.63
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          security: loose
-          timeout: 300000
-          local-dir: ./dist/
-          server-dir: /domains/growmoreglobalvisa.com/public_html/
-          log-level: verbose
+          host: ${{ secrets.SFTP_HOST }}
+          port: ${{ secrets.SFTP_PORT }}
+          user: ${{ secrets.SFTP_USERNAME }}
+          password: ${{ secrets.SFTP_PASSWORD }}
+          localDir: dist/
+          remoteDir: ${{ secrets.SFTP_TARGET_DIR }}
+          reverse: true
+          onlyNewer: false
+          options: "--verbose"
 
       # 10. Verify live deployment
       - name: Verify Live Website
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
+          set -e
+
           URL="https://growmoreglobalvisa.com/"
-          HTML_FILE="live-index.html"
           FOUND=false
 
-          echo "================================"
-          echo "VERIFYING LIVE WEBSITE"
-          echo "================================"
+          echo "Checking live website..."
 
           for attempt in {1..10}; do
-            echo "Attempt: $attempt"
+            echo "Verification attempt: $attempt"
 
-            curl -sSL \
+            curl -fsSL \
               --max-time 30 \
               -H "Cache-Control: no-cache, no-store" \
               -H "Pragma: no-cache" \
               "${URL}?deployment_check=${EXPECTED_COMMIT}_${attempt}" \
-              -o "$HTML_FILE" || true
+              -o live-index.html || true
 
-            if grep -q "$EXPECTED_COMMIT" "$HTML_FILE" 2>/dev/null; then
+            if grep -q "$EXPECTED_COMMIT" live-index.html 2>/dev/null; then
               FOUND=true
-              echo "SUCCESS: Latest commit is live."
+              echo "SUCCESS: Latest deployment marker found."
               break
             fi
 
-            echo "Latest commit not detected."
+            echo "Latest deployment marker not found."
             sleep 10
           done
 
           echo ""
-          echo "LIVE JAVASCRIPT REFERENCES:"
-          grep -Eo 'src="[^"]+\.js[^"]*"' "$HTML_FILE" || true
+          echo "Live JavaScript references:"
+          grep -Eo 'src="[^"]+\.js[^"]*"' live-index.html || true
 
-          echo ""
-          echo "LIVE DEVELOPMENT ENTRY CHECK:"
-
-          if grep -q '/src/main.jsx' "$HTML_FILE" 2>/dev/null; then
-            echo "ERROR: Live website still references /src/main.jsx"
+          if grep -q '/src/main.jsx' live-index.html 2>/dev/null; then
+            echo "WARNING: Live website still serves development HTML."
           fi
-
-          echo ""
-          echo "LIVE DEPLOYMENT MARKER:"
-
-          grep -o 'DEPLOYMENT_COMMIT[^<]*' "$HTML_FILE" || true
 
           if [ "$FOUND" = true ]; then
             echo "Deployment verified successfully."
           else
-            echo "ERROR: Live website is not serving the expected build."
+            echo "ERROR: Latest deployment marker not found."
             exit 1
           fi

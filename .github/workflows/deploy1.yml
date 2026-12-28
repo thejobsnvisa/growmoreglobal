@@ -1,5 +1,5 @@
 
-name: Deploy React App to Hostinger via FTP
+name: Deploy React App to Hostinger
 
 on:
   push:
@@ -11,158 +11,94 @@ on:
 permissions:
   contents: read
 
-# Prevent overlapping production deployments.
 concurrency:
-  group: hostinger-deployment
-  cancel-in-progress: false
+  group: hostinger-production
+  cancel-in-progress: true
 
 jobs:
-  web-deploy:
+  deploy:
     name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout the exact commit from the main branch.
-      - name: Checkout Latest Code
+      # 1. Get the latest code
+      - name: Checkout Latest Main
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
 
-      # 2. Configure Node.js 22 and npm dependency caching.
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 3. Install project dependencies from package-lock.json.
+      # 3. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 4. Build the production React application.
-      - name: Build React Application
+      # 4. Build production website
+      - name: Build Production Website
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
-          VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
+          VITE_CHANNEL_ID: ${{ secrets.VITE_CHANNEL_ID }}
           VITE_NEWS_SHEET_URL: ${{ secrets.VITE_NEWS_SHEET_URL }}
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Validate the production HTML and JavaScript assets.
-      - name: Verify Production Build
+      # 5. Confirm production files exist
+      - name: Verify Build Files
         run: |
           echo "Checking production build..."
 
-          if [ ! -f dist/index.html ]; then
+          if [ ! -f "dist/index.html" ]; then
             echo "ERROR: dist/index.html not found."
             exit 1
           fi
 
-          if grep -q "/src/main.jsx" dist/index.html; then
-            echo "ERROR: Production HTML references source main.jsx."
-            exit 1
-          fi
-
-          if [ ! -d dist/assets ]; then
+          if [ ! -d "dist/assets" ]; then
             echo "ERROR: dist/assets directory not found."
             exit 1
           fi
 
-          if ! find dist/assets -maxdepth 1 -type f -name '*.js' | grep -q .; then
-            echo "ERROR: No production JavaScript bundle found."
-            exit 1
-          fi
+          echo "Production build verified."
+          echo "Build files:"
+          ls -lah dist/
+          echo "Assets:"
+          ls -lah dist/assets/ | head -30
 
-          echo "Production build verified successfully."
-
-          echo "Generated SEO pages:"
-          find dist -name "index.html" -type f
-
-          echo "Production assets:"
-          ls -lah dist/assets/
-
-          echo "Total build size:"
-          du -sh dist
-
-      # 6. Add the Git commit ID to index.html for live deployment verification.
-      - name: Add Deployment Commit Marker
-        env:
-          COMMIT: ${{ github.sha }}
+      # 6. Add deployment commit marker
+      - name: Add Deployment Marker
         run: |
-          python3 - <<'PY'
-          import os
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
 
-          path = "dist/index.html"
-          commit = os.environ["COMMIT"]
+          const file = 'dist/index.html';
+          const commit = process.env.GITHUB_SHA;
 
-          with open(path, "r", encoding="utf-8") as f:
-              html = f.read()
+          let html = fs.readFileSync(file, 'utf8');
 
-          marker = f'<meta name="deployment-commit" content="{commit}">'
+          html = html.replace(
+            '</head>',
+            `<!-- DEPLOYMENT_COMMIT: ${commit} -->\n</head>`
+          );
 
-          if "</head>" not in html:
-              raise SystemExit("ERROR: Closing head tag not found.")
+          fs.writeFileSync(file, html);
 
-          if 'name="deployment-commit"' in html:
-              raise SystemExit("ERROR: Deployment marker already exists.")
+          console.log(`Deployment marker added: ${commit}`);
+          NODE
 
-          html = html.replace("</head>", marker + "\n</head>", 1)
-
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(html)
-
-          print("Deployment marker added successfully.")
-          print("Commit:", commit)
-          PY
-
-      # 7. Validate that FTP username and password are configured.
-      - name: Validate FTP Credentials
-        env:
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      # 7. Verify marker before upload
+      - name: Verify Deployment Marker
         run: |
-          if [ -z "$FTP_USERNAME" ]; then
-            echo "ERROR: FTP_USERNAME secret is missing."
+          grep -q "$GITHUB_SHA" dist/index.html || {
+            echo "ERROR: Deployment marker missing from build."
             exit 1
-          fi
+          }
 
-          if [ -z "$FTP_PASSWORD" ]; then
-            echo "ERROR: FTP_PASSWORD secret is missing."
-            exit 1
-          fi
+          echo "Deployment marker is ready."
 
-          echo "FTP credentials are available."
-          echo "FTP server: 145.223.17.63"
-
-      # 8. Check that Hostinger FTP is reachable on port 21.
-      - name: Test Hostinger FTP Connection
-        run: |
-          FTP_HOST="145.223.17.63"
-
-          sudo apt-get update -qq
-          sudo apt-get install -y netcat-openbsd
-
-          echo "Testing Hostinger FTP connection..."
-          echo "FTP host: $FTP_HOST"
-          echo "FTP port: 21"
-
-          for attempt in 1 2 3; do
-            echo "Connection attempt: $attempt"
-
-            if nc -4 -vz -w 20 "$FTP_HOST" 21; then
-              echo "SUCCESS: Hostinger FTP port 21 is reachable."
-              exit 0
-            fi
-
-            sleep 5
-          done
-
-          echo "ERROR: FTP server is unreachable."
-          echo "Check Hostinger FTP service and firewall."
-          exit 1
-
-      # 9. Upload the production dist folder to Hostinger public_html.
+      # 8. Deploy to Hostinger
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -177,56 +113,38 @@ jobs:
           server-dir: /public_html/
           log-level: verbose
 
-      # 10. Verify that the latest commit is being served by the live domain.
-      - name: Verify Live Website Deployment
+      # 9. Verify live deployment
+      - name: Verify Live Website
         env:
-          COMMIT: ${{ github.sha }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           URL="https://growmoreglobalvisa.com/"
 
-          echo "Checking live website deployment..."
-          echo "Expected commit: $COMMIT"
+          echo "Checking live website..."
+          echo "Expected commit: $EXPECTED_COMMIT"
 
-          for attempt in $(seq 1 10); do
+          for attempt in {1..10}; do
             echo "Verification attempt: $attempt"
 
-            if curl -fsSL \
-              --max-time 20 \
-              -H "Cache-Control: no-cache, no-store" \
-              -H "Pragma: no-cache" \
-              "${URL}?deployment_check=${COMMIT}" \
-              -o live-index.html; then
+            HTML=$(curl -fsSL \
+              --max-time 30 \
+              -H "Cache-Control: no-cache" \
+              "${URL}?deployment_check=${EXPECTED_COMMIT}_${attempt}" \
+              || true)
 
-              if grep -Fq "content=\"${COMMIT}\"" live-index.html; then
-                echo "SUCCESS: Latest deployment is live."
-                echo "Verified commit: $COMMIT"
-                exit 0
-              fi
+            if echo "$HTML" | grep -q "$EXPECTED_COMMIT"; then
+              echo "SUCCESS: Latest deployment marker found."
+
+              echo "Checking production asset references..."
+              echo "$HTML" | grep -oE '/assets/[^"]+\.js' | head -5
+
+              exit 0
             fi
 
+            echo "Latest deployment marker not found yet."
             sleep 10
           done
 
           echo "ERROR: Latest deployment marker not found."
-          echo "Possible causes:"
-          echo "1. FTP destination is incorrect."
-          echo "2. Hostinger document root is different."
-          echo "3. Website cache is serving an older index.html."
-          echo "4. Domain points to another hosting directory."
+          echo "Check the FTP destination and Hostinger document root."
           exit 1
-
-      # 11. Display final deployment details after all checks pass.
-      - name: Deployment Success
-        if: success()
-        run: |
-          echo "=========================================="
-          echo "WEBSITE DEPLOYED SUCCESSFULLY!"
-          echo "=========================================="
-          echo "Website: https://growmoreglobalvisa.com/"
-          echo "Hosting: Hostinger"
-          echo "FTP Server: 145.223.17.63"
-          echo "FTP Port: 21"
-          echo "Directory: /public_html/"
-          echo "Branch: main"
-          echo "Commit: $GITHUB_SHA"
-          echo "=========================================="

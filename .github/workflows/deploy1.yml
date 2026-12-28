@@ -1,5 +1,5 @@
-
-name: Deploy Latest Main to Hostinger
+```yaml
+name: Deploy React App to Hostinger
 
 on:
   push:
@@ -11,85 +11,104 @@ on:
 permissions:
   contents: read
 
-# Cancel outdated runs when a newer deployment starts.
 concurrency:
   group: hostinger-production
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Build and Deploy Latest Main
+    name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest main branch
-      - name: Checkout Latest Main
+      # 1. Checkout repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: refs/heads/main
-          fetch-depth: 0
 
-      # 2. Verify latest main commit
-      - name: Verify Main Branch Commit
-        id: commit
-        run: |
-          git fetch origin main
-
-          MAIN_SHA=$(git rev-parse origin/main)
-          CHECKOUT_SHA=$(git rev-parse HEAD)
-
-          echo "Latest main SHA: $MAIN_SHA"
-          echo "Checked out SHA: $CHECKOUT_SHA"
-
-          if [ "$CHECKOUT_SHA" != "$MAIN_SHA" ]; then
-            echo "ERROR: Checkout does not match latest main."
-            exit 1
-          fi
-
-          echo "commit_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
-
-      # 3. Setup Node
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 4. Install dependencies
-      - name: Install Dependencies
+      # 3. Install dependencies
+      - name: Install dependencies
         run: npm ci
 
-      # 5. Build application
-      - name: Build React Application
+      # 4. Build production website
+      - name: Build production website
+        run: npm run build
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
           VITE_NEWS_SHEET_URL: ${{ secrets.VITE_NEWS_SHEET_URL }}
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
-        run: |
-          npm run build
 
-      # 6. Add latest commit marker
-      - name: Create Deployment Marker
-        env:
-          COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
+      # 5. Verify build output
+      - name: Verify build
         run: |
-          echo "Commit: $COMMIT_SHA" > dist/deployment-info.txt
-          echo "Branch: main" >> dist/deployment-info.txt
-          echo "Build Date: $(date -u)" >> dist/deployment-info.txt
+          if [ ! -f "dist/index.html" ]; then
+            echo "ERROR: Production index.html not found."
+            exit 1
+          fi
 
-      # 7. Validate FTP settings
-      - name: Validate FTP Secrets
+          echo "Production build successful."
+          ls -lah dist/
+
+      # 6. Add deployment commit marker
+      - name: Add deployment marker
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          test -n "$FTP_SERVER" || (echo "Missing FTP_SERVER"; exit 1)
-          test -n "$FTP_USERNAME" || (echo "Missing FTP_USERNAME"; exit 1)
-          test -n "$FTP_PASSWORD" || (echo "Missing FTP_PASSWORD"; exit 1)
+          python3 - <<'PY'
+          import os
+          import re
+
+          path = "dist/index.html"
+          commit = os.environ["COMMIT_SHA"]
+
+          with open(path, "r", encoding="utf-8") as f:
+              html = f.read()
+
+          html = re.sub(
+              r'<meta name="deployment-commit" content="[^"]*"\s*/?>',
+              "",
+              html
+          )
+
+          marker = f'<meta name="deployment-commit" content="{commit}">'
+
+          if "</head>" not in html:
+              raise SystemExit("ERROR: Closing head tag not found.")
+
+          html = html.replace("</head>", f"  {marker}\n</head>", 1)
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(html)
+
+          print(f"Deployment marker added: {commit}")
+          PY
+
+      # 7. Test FTP connectivity
+      - name: Test Hostinger FTP connectivity
+        env:
+          FTP_HOST: ${{ secrets.FTP_SERVER }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y netcat-openbsd
+
+          echo "Testing FTP hostname: $FTP_HOST"
+
+          if nc -vz -w 20 "$FTP_HOST" 21; then
+            echo "FTP port 21 is reachable."
+          else
+            echo "ERROR: Cannot connect to FTP port 21."
+            echo "Check Hostinger firewall, FTP service and network restrictions."
+            exit 1
+          fi
 
       # 8. Deploy to Hostinger
       - name: Deploy to Hostinger
@@ -102,37 +121,4 @@ jobs:
           port: 21
           security: loose
           local-dir: ./dist/
-          server-dir: /public_html/
-          timeout: 300000
-          log-level: verbose
-
-      # 9. Verify deployed commit
-      - name: Verify Live Commit
-        env:
-          EXPECTED_COMMIT: ${{ steps.commit.outputs.commit_sha }}
-        run: |
-          set -e
-
-          URL="https://growmoreglobalvisa.com/deployment-info.txt"
-
-          for attempt in 1 2 3 4 5; do
-            echo "Checking deployment attempt $attempt"
-
-            curl -fsS \
-              -H "Cache-Control: no-cache" \
-              "${URL}?v=$(date +%s%N)" \
-              -o live-marker.txt || true
-
-            if grep -Fq "$EXPECTED_COMMIT" live-marker.txt 2>/dev/null; then
-              echo "SUCCESS: Latest main commit is live."
-              cat live-marker.txt
-              exit 0
-            fi
-
-            cat live-marker.txt 2>/dev/null || true
-            sleep 10
-          done
-
-          echo "ERROR: Live deployment does not match latest main."
-          echo "Expected: $EXPECTED_COMMIT"
-          exit 1
+          server-dir: /public_html

@@ -9,7 +9,6 @@ on:
 permissions:
   contents: read
 
-# Do not interrupt an active FTP upload.
 concurrency:
   group: hostinger-production
   cancel-in-progress: false
@@ -21,14 +20,12 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest main commit
       - name: Checkout Main
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 1
 
-      # 2. Capture commit SHA
       - name: Capture Commit SHA
         id: commit
         shell: bash
@@ -38,18 +35,15 @@ jobs:
           echo "Deploying commit: $MAIN_SHA"
           echo "commit_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
 
-      # 3. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 4. Install dependencies
       - name: Install Dependencies
         run: npm ci
 
-      # 5. Validate required build secrets
       - name: Validate Build Secrets
         shell: bash
         env:
@@ -65,7 +59,6 @@ jobs:
           done
           echo "All required build secrets are available."
 
-      # 6. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -75,7 +68,6 @@ jobs:
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
         run: npm run build
 
-      # 7. Verify generated build output
       - name: Verify Build Output
         shell: bash
         run: |
@@ -84,9 +76,7 @@ jobs:
           test -f dist/about-us/index.html || { echo "Missing About Us prerendered page"; exit 1; }
           rm -f dist/deployment-info.txt
           echo "Build output verified."
-          find dist -maxdepth 2 -type f | head -50
 
-      # 8. Add deployment marker
       - name: Create Deployment Marker
         env:
           COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
@@ -98,7 +88,6 @@ jobs:
           } > dist/deployment-info.txt
           cat dist/deployment-info.txt
 
-      # 9. Validate FTP secrets
       - name: Validate FTP Secrets
         shell: bash
         env:
@@ -112,7 +101,6 @@ jobs:
           done
           echo "FTP credentials are configured."
 
-      # 10. Deploy directly to Hostinger web root
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -127,7 +115,6 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      # 11. Verify live deployment
       - name: Verify Live Deployment
         shell: bash
         env:
@@ -136,7 +123,7 @@ jobs:
           set -euo pipefail
           URL="https://growmoreglobalvisa.com/deployment-info.txt"
 
-          for attempt in 1 2 3 4 5 6 7 8; do
+          for attempt in 1 2 3 4 5 6; do
             echo "Checking live deployment: attempt $attempt"
             rm -f live-marker.txt
 
@@ -152,9 +139,14 @@ jobs:
               exit 0
             fi
 
-            echo "Live commit does not match expected commit yet."
-            cat live-marker.txt 2>/dev/null || true
-            sleep 15
+            if grep -qi "<!DOCTYPE html" live-marker.txt 2>/dev/null; then
+              echo "ERROR: Server returned index.html instead of deployment-info.txt (file missing from live web root)."
+            else
+              echo "Live content did not match yet:"
+              head -n 5 live-marker.txt 2>/dev/null || true
+            fi
+
+            sleep 10
           done
 
           echo "ERROR: Live deployment verification failed."

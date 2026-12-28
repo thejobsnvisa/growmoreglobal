@@ -1,93 +1,72 @@
-name: Deploy Latest Main to Hostinger
+name: Deploy Latest Build to Hostinger FTP
 
 on:
   push:
-    branches:
-      - main
+    branches: ["main"]
 
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Cancel older runs when a newer deployment starts.
 concurrency:
   group: hostinger-production
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    name: Build Latest Main and Deploy
+  build_site:
+    name: Build React Application
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     steps:
-      # 1. Checkout repository
-      - name: Checkout latest main
+      # 1. Checkout latest master commit
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: master
           fetch-depth: 0
-          clean: true
 
-      # 2. Fetch latest main commit
-      - name: Get latest main commit
-        run: |
-          git fetch origin main
-          git checkout -B main origin/main
-          git reset --hard origin/main
-
-          echo "================================"
-          echo "LATEST MAIN COMMIT"
-          echo "================================"
-          git log -1 --format="Commit: %H%nMessage: %s%nDate: %cI"
-          echo "================================"
-
-          echo "BUILD_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-
-      # 3. Setup Node.js
-      - name: Setup Node.js
+      # 2. Setup Node.js
+      - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
           cache: npm
 
-      # 4. Install dependencies
+      # 3. Install dependencies
       - name: Install dependencies
         run: npm ci
 
-      # 5. Build latest production code
-      - name: Build latest production website
-        run: |
-          echo "Building commit: $BUILD_COMMIT"
-          npm run build
+      # 4. Build React application
+      - name: Build React App
         env:
-          VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
-          VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
+          VITE_API_KEY: ${{ secrets.VITE_API_KEY }}
+          VITE_CHANNEL_ID: ${{ secrets.VITE_CHANNEL_ID }}
+          VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
           VITE_NEWS_SHEET_URL: ${{ secrets.VITE_NEWS_SHEET_URL }}
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
-          VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
+        run: npm run build
 
-      # 6. Verify build
-      - name: Verify production build
+      # 5. Verify production build
+      - name: Verify Build
         run: |
-          test -f dist/index.html || {
-            echo "ERROR: dist/index.html missing"
+          if [ ! -f dist/index.html ]; then
+            echo "Build failed: dist/index.html not found"
             exit 1
-          }
+          fi
 
-          echo "Build completed successfully."
+          echo "Production build generated successfully."
           ls -lah dist/
 
-      # 7. Add exact commit marker
-      - name: Add deployment marker
+      # 6. Add deployment commit marker
+      - name: Add Deployment Marker
         run: |
           python3 - <<'PY'
           import os
           import re
 
           path = "dist/index.html"
-          commit = os.environ["BUILD_COMMIT"]
+          commit = os.environ["GITHUB_SHA"]
 
           with open(path, "r", encoding="utf-8") as f:
               html = f.read()
@@ -101,39 +80,62 @@ jobs:
           marker = f'<meta name="deployment-commit" content="{commit}">'
 
           if "</head>" not in html:
-              raise SystemExit("Closing head tag not found.")
+              raise SystemExit("Closing head tag not found")
 
           html = html.replace("</head>", marker + "\n</head>", 1)
 
           with open(path, "w", encoding="utf-8") as f:
               f.write(html)
 
-          print("Deployment marker:", commit)
+          print("Build commit:", commit)
           PY
 
-      # 8. Confirm build commit
-      - name: Confirm latest build commit
-        run: |
-          echo "================================"
-          echo "COMMIT BEING DEPLOYED"
-          echo "$BUILD_COMMIT"
-          echo "================================"
+      # 7. Upload production build as artifact
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-build
+          path: dist/
+          include-hidden-files: true
+          retention-days: 1
 
+  deploy:
+    name: Deploy to Hostinger FTP
+    needs: build_site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # 8. Download production build
+      - name: Download Build Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: production-build
+          path: dist/
+
+      # 9. Verify downloaded build
+      - name: Verify Downloaded Build
+        run: |
+          test -f dist/index.html || {
+            echo "Production index.html missing"
+            exit 1
+          }
+
+          echo "Downloaded production build successfully."
           grep -F "deployment-commit" dist/index.html
 
-      # 9. Test FTP connection
-      - name: Test Hostinger FTP connection
+      # 10. Test FTP connection
+      - name: Test Hostinger FTP Connection
         env:
           FTP_HOST: ${{ secrets.FTP_SERVER }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y netcat-openbsd
 
-          echo "Testing FTP: $FTP_HOST:21"
-
+          echo "Testing FTP connection: $FTP_HOST:21"
           nc -vz -w 20 "$FTP_HOST" 21
 
-      # 10. Deploy latest build
+      # 11. Deploy to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -148,32 +150,31 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      # 11. Verify live website
-      - name: Verify latest deployment
+      # 12. Verify live website
+      - name: Verify Live Deployment
+        env:
+          COMMIT: ${{ github.sha }}
         run: |
           URL="https://growmoreglobalvisa.com/"
 
-          echo "Expected commit: $BUILD_COMMIT"
-
           for attempt in $(seq 1 10); do
-            echo "Attempt $attempt/10"
+            echo "Checking deployment: $attempt/10"
 
             HTML=$(curl -sSL --compressed \
               --connect-timeout 20 \
               --max-time 60 \
               -H "Cache-Control: no-cache, no-store, must-revalidate" \
-              "${URL}?deployment_check=${BUILD_COMMIT}_${attempt}")
+              "${URL}?deployment_check=${COMMIT}_${attempt}")
 
             if echo "$HTML" | grep -Fq \
-              "<meta name=\"deployment-commit\" content=\"${BUILD_COMMIT}\">"; then
-              echo "SUCCESS: Latest main commit is live."
+              "<meta name=\"deployment-commit\" content=\"${COMMIT}\">"; then
+              echo "SUCCESS: Latest build is live."
               exit 0
             fi
 
-            echo "Latest commit not visible yet."
             sleep 10
           done
 
-          echo "ERROR: Latest commit is not visible on the live website."
+          echo "ERROR: Latest build is not visible on the live website."
           exit 1
 ```

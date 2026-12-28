@@ -22,9 +22,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout repository
+      # 1. Checkout latest main branch
       - name: Checkout Latest Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       # 2. Setup Node.js
       - name: Setup Node.js
@@ -52,66 +54,107 @@ jobs:
           echo "Checking production build..."
 
           if [ ! -f dist/index.html ]; then
-            echo "ERROR: Production build not found."
+            echo "ERROR: dist/index.html not found."
             exit 1
           fi
 
-          echo "Build successful."
+          if grep -q "/src/main.jsx" dist/index.html; then
+            echo "ERROR: Production HTML references source main.jsx."
+            exit 1
+          fi
+
+          if [ ! -d dist/assets ]; then
+            echo "ERROR: dist/assets directory not found."
+            exit 1
+          fi
+
+          echo "Production build successful."
           echo "Generated SEO pages:"
           find dist -name "index.html" -type f
+
+          echo "Production assets:"
+          ls -lah dist/assets/
+
+          echo "Total build size:"
           du -sh dist
 
-      # 6. Validate FTP configuration
+      # 6. Add deployment commit marker
+      - name: Add Deployment Commit Marker
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+
+          path = "dist/index.html"
+          commit = os.environ["COMMIT"]
+
+          with open(path, "r", encoding="utf-8") as f:
+              html = f.read()
+
+          marker = f'<meta name="deployment-commit" content="{commit}">'
+
+          if "</head>" not in html:
+              raise SystemExit("ERROR: Closing head tag not found.")
+
+          html = html.replace("</head>", marker + "\n</head>", 1)
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(html)
+
+          print("Deployment marker added:", commit)
+          PY
+
+      # 7. Validate FTP credentials
       - name: Validate FTP Credentials
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$FTP_SERVER" ]; then
-            echo "ERROR: Add FTP_SERVER in GitHub Secrets."
-            exit 1
-          fi
-
           if [ -z "$FTP_USERNAME" ]; then
-            echo "ERROR: FTP_USERNAME is missing."
+            echo "ERROR: FTP_USERNAME secret is missing."
             exit 1
           fi
 
           if [ -z "$FTP_PASSWORD" ]; then
-            echo "ERROR: FTP_PASSWORD is missing."
+            echo "ERROR: FTP_PASSWORD secret is missing."
             exit 1
           fi
 
-          echo "FTP configuration is present."
+          echo "FTP credentials are available."
+          echo "FTP server: 145.223.17.63"
 
-      # 7. Test FTP connection
+      # 8. Test FTP connection
       - name: Test Hostinger FTP Connection
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
         run: |
+          FTP_HOST="145.223.17.63"
+
+          sudo apt-get update -qq
+          sudo apt-get install -y netcat-openbsd
+
           echo "Testing FTP host on port 21..."
+          echo "FTP host: $FTP_HOST"
 
           for attempt in 1 2 3; do
             echo "Connection attempt: $attempt"
 
-            if timeout 20 nc -zv "$FTP_SERVER" 21; then
-              echo "FTP port 21 is reachable."
+            if nc -4 -vz -w 20 "$FTP_HOST" 21; then
+              echo "SUCCESS: FTP port 21 is reachable."
               exit 0
             fi
 
             sleep 5
           done
 
-          echo "ERROR: FTP server is unreachable."
-          echo "Check Hostinger FTP hostname, port and firewall."
+          echo "ERROR: FTP server is not reachable."
+          echo "Verify the FTP server IP and Hostinger firewall settings."
           exit 1
 
-      # 8. Deploy website
+      # 9. Deploy website to Hostinger
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
+          server: 145.223.17.63
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
 
@@ -125,12 +168,45 @@ jobs:
 
           log-level: verbose
 
-      # 9. Deployment completed
+      # 10. Verify live deployment
+      - name: Verify Live Website
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          URL="https://growmoreglobalvisa.com/"
+
+          echo "Checking live website..."
+
+          for attempt in $(seq 1 10); do
+            echo "Verification attempt: $attempt"
+
+            curl -fsSL \
+              -H "Cache-Control: no-cache, no-store" \
+              "${URL}?deployment_check=${COMMIT}" \
+              -o live-index.html || true
+
+            if [ -f live-index.html ] && \
+               grep -Fq "content=\"${COMMIT}\"" live-index.html; then
+              echo "SUCCESS: Latest deployment is live."
+              echo "Commit: $COMMIT"
+              exit 0
+            fi
+
+            sleep 10
+          done
+
+          echo "ERROR: Latest deployment marker not found."
+          echo "Check Hostinger FTP destination and website directory."
+          exit 1
+
+      # 11. Deployment completed
       - name: Deployment Success
         if: success()
         run: |
           echo "======================================"
           echo "WEBSITE DEPLOYED SUCCESSFULLY!"
+          echo "Website: https://growmoreglobalvisa.com/"
           echo "Hosting: Hostinger"
+          echo "FTP Server: 145.223.17.63"
           echo "Directory: /public_html/"
           echo "======================================"

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -45,24 +46,25 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Verify production build
+      # 5. Validate production build
       - name: Verify Production Build
         run: |
           set -e
 
+          echo "Checking production files..."
+
           test -f dist/index.html
           test -d dist/assets
-
-          echo "Production HTML:"
-          grep -Eo 'src="[^"]+\.js[^"]*"' dist/index.html || true
-
-          echo "Production assets:"
-          find dist/assets -maxdepth 1 -type f | head -30
 
           if grep -q '/src/main.jsx' dist/index.html; then
             echo "ERROR: Development entry point found in production HTML."
             exit 1
           fi
+
+          echo "Production JavaScript references:"
+          grep -Eo 'src="[^"]+\.js[^"]*"' dist/index.html || true
+
+          echo "Production build is valid."
 
       # 6. Add deployment marker
       - name: Add Deployment Marker
@@ -79,16 +81,16 @@ jobs:
 
           const marker = `<!-- DEPLOYMENT_COMMIT: ${commit} -->`;
 
-          if (!html.includes(marker)) {
-            html += `\n${marker}\n`;
-          }
+          html = html.replace(/<!-- DEPLOYMENT_COMMIT:.*?-->/g, '');
+
+          html = html.replace('</head>', `${marker}\n</head>`);
 
           fs.writeFileSync(file, html);
 
-          console.log(`Added deployment marker: ${commit}`);
+          console.log(`Deployment marker added: ${commit}`);
           NODE
 
-      # 7. Verify deployment marker
+      # 7. Verify marker
       - name: Verify Build Marker
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
@@ -96,7 +98,31 @@ jobs:
           grep -q "$EXPECTED_COMMIT" dist/index.html
           echo "Build marker verified."
 
-      # 8. Deploy production files to Hostinger
+      # 8. Test FTP connectivity
+      - name: Test Hostinger FTP Connection
+        run: |
+          echo "Testing FTP connection to Hostinger..."
+          echo "Host: 145.223.17.63"
+          echo "Port: 21"
+
+          for attempt in {1..5}; do
+            echo "Connection attempt: $attempt"
+
+            if timeout 15 bash -c \
+              '</dev/tcp/145.223.17.63/21' 2>/dev/null; then
+              echo "SUCCESS: FTP port 21 is reachable."
+              exit 0
+            fi
+
+            echo "FTP port 21 is not reachable."
+            sleep 10
+          done
+
+          echo "ERROR: Cannot connect to FTP server."
+          echo "Check Hostinger FTP hostname, protocol and port."
+          exit 1
+
+      # 9. Deploy website to Hostinger
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -111,81 +137,51 @@ jobs:
           server-dir: /public_html/
           log-level: verbose
 
-      # 9. Verify live website and collect diagnostics
+      # 10. Verify live deployment
       - name: Verify Live Website
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          set +e
+          set -e
 
           URL="https://growmoreglobalvisa.com/"
-          HTML_FILE="live-index.html"
-          HEADERS_FILE="live-headers.txt"
-
-          echo "======================================"
-          echo "LIVE WEBSITE DEPLOYMENT VERIFICATION"
-          echo "======================================"
-          echo "Expected commit: $EXPECTED_COMMIT"
-
           FOUND=false
 
+          echo "Checking live website..."
+          echo "Expected commit: $EXPECTED_COMMIT"
+
           for attempt in {1..10}; do
-            echo ""
             echo "Verification attempt: $attempt"
 
-            curl -sSL \
+            curl -fsSL \
               --max-time 30 \
               -H "Cache-Control: no-cache, no-store" \
               -H "Pragma: no-cache" \
-              -D "$HEADERS_FILE" \
               "${URL}?deployment_check=${EXPECTED_COMMIT}_${attempt}" \
-              -o "$HTML_FILE"
+              -o live-index.html || true
 
-            if [ $? -eq 0 ] && grep -q "$EXPECTED_COMMIT" "$HTML_FILE"; then
+            if grep -q "$EXPECTED_COMMIT" live-index.html 2>/dev/null; then
               FOUND=true
               echo "SUCCESS: Latest deployment marker found."
               break
             fi
 
-            echo "Marker not found."
+            echo "Latest deployment marker not found."
             sleep 10
           done
 
           echo ""
-          echo "======================================"
-          echo "LIVE RESPONSE HEADERS"
-          echo "======================================"
+          echo "Live JavaScript references:"
+          grep -Eo 'src="[^"]+\.js[^"]*"' live-index.html || true
 
-          if [ -f "$HEADERS_FILE" ]; then
-            cat "$HEADERS_FILE"
+          if grep -q '/src/main.jsx' live-index.html 2>/dev/null; then
+            echo "WARNING: Live website is serving development HTML."
           fi
-
-          echo ""
-          echo "======================================"
-          echo "LIVE JAVASCRIPT REFERENCES"
-          echo "======================================"
-
-          if [ -f "$HTML_FILE" ]; then
-            grep -Eo 'src="[^"]+\.js[^"]*"' "$HTML_FILE" || true
-
-            echo ""
-            echo "Development entry point check:"
-            if grep -q '/src/main.jsx' "$HTML_FILE"; then
-              echo "WARNING: Live website is serving /src/main.jsx"
-            else
-              echo "No /src/main.jsx reference found."
-            fi
-          fi
-
-          echo ""
-          echo "======================================"
 
           if [ "$FOUND" = true ]; then
-            echo "DEPLOYMENT VERIFIED SUCCESSFULLY."
-            exit 0
+            echo "Deployment verified successfully."
+          else
+            echo "ERROR: FTP upload completed but live marker was not found."
+            echo "Check Hostinger document root and caching."
+            exit 1
           fi
-
-          echo "ERROR: Latest deployment marker not found."
-          echo "FTP completed, but the live website is not serving the expected HTML."
-          echo "Investigate the Hostinger FTP upload directory, document root and cache."
-          exit 1

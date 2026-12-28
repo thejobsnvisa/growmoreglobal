@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
@@ -22,7 +21,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. Get the latest code
+      # 1. Checkout latest code
       - name: Checkout Latest Main
         uses: actions/checkout@v4
 
@@ -46,59 +45,58 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Confirm production files exist
-      - name: Verify Build Files
+      # 5. Verify production build
+      - name: Verify Production Build
         run: |
-          echo "Checking production build..."
+          set -e
 
-          if [ ! -f "dist/index.html" ]; then
-            echo "ERROR: dist/index.html not found."
+          test -f dist/index.html
+          test -d dist/assets
+
+          echo "Production HTML:"
+          grep -Eo 'src="[^"]+\.js[^"]*"' dist/index.html || true
+
+          echo "Production assets:"
+          find dist/assets -maxdepth 1 -type f | head -30
+
+          if grep -q '/src/main.jsx' dist/index.html; then
+            echo "ERROR: Development entry point found in production HTML."
             exit 1
           fi
 
-          if [ ! -d "dist/assets" ]; then
-            echo "ERROR: dist/assets directory not found."
-            exit 1
-          fi
-
-          echo "Production build verified."
-          echo "Build files:"
-          ls -lah dist/
-          echo "Assets:"
-          ls -lah dist/assets/ | head -30
-
-      # 6. Add deployment commit marker
+      # 6. Add deployment marker
       - name: Add Deployment Marker
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
 
           const file = 'dist/index.html';
-          const commit = process.env.GITHUB_SHA;
+          const commit = process.env.EXPECTED_COMMIT;
 
           let html = fs.readFileSync(file, 'utf8');
 
-          html = html.replace(
-            '</head>',
-            `<!-- DEPLOYMENT_COMMIT: ${commit} -->\n</head>`
-          );
+          const marker = `<!-- DEPLOYMENT_COMMIT: ${commit} -->`;
+
+          if (!html.includes(marker)) {
+            html += `\n${marker}\n`;
+          }
 
           fs.writeFileSync(file, html);
 
-          console.log(`Deployment marker added: ${commit}`);
+          console.log(`Added deployment marker: ${commit}`);
           NODE
 
-      # 7. Verify marker before upload
-      - name: Verify Deployment Marker
+      # 7. Verify deployment marker
+      - name: Verify Build Marker
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          grep -q "$GITHUB_SHA" dist/index.html || {
-            echo "ERROR: Deployment marker missing from build."
-            exit 1
-          }
+          grep -q "$EXPECTED_COMMIT" dist/index.html
+          echo "Build marker verified."
 
-          echo "Deployment marker is ready."
-
-      # 8. Deploy to Hostinger
+      # 8. Deploy production files to Hostinger
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -113,38 +111,81 @@ jobs:
           server-dir: /public_html/
           log-level: verbose
 
-      # 9. Verify live deployment
+      # 9. Verify live website and collect diagnostics
       - name: Verify Live Website
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          URL="https://growmoreglobalvisa.com/"
+          set +e
 
-          echo "Checking live website..."
+          URL="https://growmoreglobalvisa.com/"
+          HTML_FILE="live-index.html"
+          HEADERS_FILE="live-headers.txt"
+
+          echo "======================================"
+          echo "LIVE WEBSITE DEPLOYMENT VERIFICATION"
+          echo "======================================"
           echo "Expected commit: $EXPECTED_COMMIT"
 
+          FOUND=false
+
           for attempt in {1..10}; do
+            echo ""
             echo "Verification attempt: $attempt"
 
-            HTML=$(curl -fsSL \
+            curl -sSL \
               --max-time 30 \
-              -H "Cache-Control: no-cache" \
+              -H "Cache-Control: no-cache, no-store" \
+              -H "Pragma: no-cache" \
+              -D "$HEADERS_FILE" \
               "${URL}?deployment_check=${EXPECTED_COMMIT}_${attempt}" \
-              || true)
+              -o "$HTML_FILE"
 
-            if echo "$HTML" | grep -q "$EXPECTED_COMMIT"; then
+            if [ $? -eq 0 ] && grep -q "$EXPECTED_COMMIT" "$HTML_FILE"; then
+              FOUND=true
               echo "SUCCESS: Latest deployment marker found."
-
-              echo "Checking production asset references..."
-              echo "$HTML" | grep -oE '/assets/[^"]+\.js' | head -5
-
-              exit 0
+              break
             fi
 
-            echo "Latest deployment marker not found yet."
+            echo "Marker not found."
             sleep 10
           done
 
+          echo ""
+          echo "======================================"
+          echo "LIVE RESPONSE HEADERS"
+          echo "======================================"
+
+          if [ -f "$HEADERS_FILE" ]; then
+            cat "$HEADERS_FILE"
+          fi
+
+          echo ""
+          echo "======================================"
+          echo "LIVE JAVASCRIPT REFERENCES"
+          echo "======================================"
+
+          if [ -f "$HTML_FILE" ]; then
+            grep -Eo 'src="[^"]+\.js[^"]*"' "$HTML_FILE" || true
+
+            echo ""
+            echo "Development entry point check:"
+            if grep -q '/src/main.jsx' "$HTML_FILE"; then
+              echo "WARNING: Live website is serving /src/main.jsx"
+            else
+              echo "No /src/main.jsx reference found."
+            fi
+          fi
+
+          echo ""
+          echo "======================================"
+
+          if [ "$FOUND" = true ]; then
+            echo "DEPLOYMENT VERIFIED SUCCESSFULLY."
+            exit 0
+          fi
+
           echo "ERROR: Latest deployment marker not found."
-          echo "Check the FTP destination and Hostinger document root."
+          echo "FTP completed, but the live website is not serving the expected HTML."
+          echo "Investigate the Hostinger FTP upload directory, document root and cache."
           exit 1

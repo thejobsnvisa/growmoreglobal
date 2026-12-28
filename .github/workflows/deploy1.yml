@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 
-# Cancel outdated runs when a newer deployment starts.
+# Cancel outdated deployment runs.
 concurrency:
   group: hostinger-production
   cancel-in-progress: true
@@ -27,7 +27,7 @@ jobs:
       - name: Checkout Latest Main
         uses: actions/checkout@v4
         with:
-          ref: refs/heads/main
+          ref: main
           fetch-depth: 0
 
       # 2. Verify latest main commit
@@ -49,7 +49,7 @@ jobs:
 
           echo "commit_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
 
-      # 3. Setup Node
+      # 3. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -60,7 +60,7 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # 5. Build application
+      # 5. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -71,7 +71,23 @@ jobs:
         run: |
           npm run build
 
-      # 6. Add latest commit marker
+      # 6. Validate build output
+      - name: Validate Build Output
+        run: |
+          if [ ! -d "dist" ]; then
+            echo "ERROR: dist directory not found."
+            exit 1
+          fi
+
+          if [ ! -f "dist/index.html" ]; then
+            echo "ERROR: dist/index.html not found."
+            exit 1
+          fi
+
+          echo "Build validation successful."
+          ls -lah dist/
+
+      # 7. Create deployment marker
       - name: Create Deployment Marker
         env:
           COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
@@ -80,34 +96,56 @@ jobs:
           echo "Branch: main" >> dist/deployment-info.txt
           echo "Build Date: $(date -u)" >> dist/deployment-info.txt
 
-      # 7. Validate FTP settings
+          cat dist/deployment-info.txt
+
+      # 8. Validate FTP secrets
       - name: Validate FTP Secrets
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          test -n "$FTP_SERVER" || (echo "Missing FTP_SERVER"; exit 1)
-          test -n "$FTP_USERNAME" || (echo "Missing FTP_USERNAME"; exit 1)
-          test -n "$FTP_PASSWORD" || (echo "Missing FTP_PASSWORD"; exit 1)
+          set -e
 
-      # 8. Deploy to Hostinger
+          if [ -z "$FTP_SERVER" ]; then
+            echo "ERROR: FTP_SERVER secret is missing."
+            exit 1
+          fi
+
+          if [ -z "$FTP_USERNAME" ]; then
+            echo "ERROR: FTP_USERNAME secret is missing."
+            exit 1
+          fi
+
+          if [ -z "$FTP_PASSWORD" ]; then
+            echo "ERROR: FTP_PASSWORD secret is missing."
+            exit 1
+          fi
+
+          echo "FTP secrets are present."
+          echo "FTP server: $FTP_SERVER"
+          echo "FTP username is configured."
+
+      # 9. Deploy to Hostinger
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+
           protocol: ftp
           port: 21
           security: loose
+
           local-dir: ./dist/
           server-dir: /public_html/
+
           timeout: 300000
           log-level: verbose
 
-      # 9. Verify deployed commit
-      - name: Verify Live Commit
+      # 10. Verify live deployment
+      - name: Verify Live Deployment
         env:
           EXPECTED_COMMIT: ${{ steps.commit.outputs.commit_sha }}
         run: |
@@ -116,23 +154,33 @@ jobs:
           URL="https://growmoreglobalvisa.com/deployment-info.txt"
 
           for attempt in 1 2 3 4 5; do
-            echo "Checking deployment attempt $attempt"
+            echo "Checking deployment attempt $attempt..."
 
-            curl -fsS \
+            rm -f live-marker.txt
+
+            if curl -fsS \
+              --connect-timeout 15 \
+              --max-time 30 \
               -H "Cache-Control: no-cache" \
               "${URL}?v=$(date +%s%N)" \
-              -o live-marker.txt || true
+              -o live-marker.txt; then
 
-            if grep -Fq "$EXPECTED_COMMIT" live-marker.txt 2>/dev/null; then
-              echo "SUCCESS: Latest main commit is live."
-              cat live-marker.txt
-              exit 0
+              if grep -Fq "$EXPECTED_COMMIT" live-marker.txt; then
+                echo "SUCCESS: Latest main commit is live."
+                cat live-marker.txt
+                exit 0
+              fi
             fi
 
-            cat live-marker.txt 2>/dev/null || true
+            echo "Live deployment not updated yet."
             sleep 10
           done
 
           echo "ERROR: Live deployment does not match latest main."
-          echo "Expected: $EXPECTED_COMMIT"
+          echo "Expected commit: $EXPECTED_COMMIT"
+
+          if [ -f live-marker.txt ]; then
+            cat live-marker.txt
+          fi
+
           exit 1

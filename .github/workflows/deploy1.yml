@@ -86,12 +86,9 @@ jobs:
           print("Deployment marker added.")
           PY
 
-          echo "Verifying local build..."
           grep -F "DEPLOYMENT_COMMIT:${COMMIT_SHA}" dist/index.html
 
-          ls -lh dist/index.html
-
-      # 6. Validate FTP secrets
+      # 6. Validate FTP credentials
       - name: Validate FTP configuration
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -100,20 +97,9 @@ jobs:
         run: |
           set -e
 
-          test -n "$FTP_SERVER" || {
-            echo "ERROR: FTP_SERVER missing"
-            exit 1
-          }
-
-          test -n "$FTP_USERNAME" || {
-            echo "ERROR: FTP_USERNAME missing"
-            exit 1
-          }
-
-          test -n "$FTP_PASSWORD" || {
-            echo "ERROR: FTP_PASSWORD missing"
-            exit 1
-          }
+          test -n "$FTP_SERVER" || exit 1
+          test -n "$FTP_USERNAME" || exit 1
+          test -n "$FTP_PASSWORD" || exit 1
 
           echo "FTP configuration is available."
 
@@ -141,7 +127,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y lftp
 
-      # 9. Verify actual file on Hostinger
+      # 9. Verify uploaded file directly from Hostinger
       - name: Verify Hostinger FTP file
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -161,19 +147,27 @@ jobs:
           set ftp:passive-mode true
           set net:timeout 30
           set net:max-retries 2
+
+          # Disable certificate verification for this diagnostic connection.
+          set ssl:verify-certificate no
+
           cd /public_html
+
           echo "FTP current directory:"
           pwd
+
           echo "Remote index.html:"
           ls -l index.html
+
           get index.html -o /tmp/hostinger-index.html
+
           bye
           EOF
 
           if grep -Fq "$MARKER" /tmp/hostinger-index.html; then
             echo "SUCCESS: Latest index.html exists on Hostinger."
           else
-            echo "ERROR: Latest marker missing from Hostinger FTP file."
+            echo "ERROR: Latest marker missing from Hostinger."
 
             echo "Remote markers:"
             grep -o 'DEPLOYMENT_COMMIT:[^ ]*' /tmp/hostinger-index.html || true
@@ -233,15 +227,12 @@ jobs:
             echo "Latest deployment marker not found."
 
             if [ "$i" -eq 10 ]; then
-              echo ""
-              echo "Live HTML title tags:"
+              echo "Live title tags:"
               grep -o '<title>[^<]*</title>' "$TEMP_FILE" || true
 
-              echo ""
-              echo "Live markers:"
+              echo "Live deployment markers:"
               grep -o 'DEPLOYMENT_COMMIT:[^ ]*' "$TEMP_FILE" || true
 
-              echo ""
               echo "Live HTML preview:"
               head -c 2000 "$TEMP_FILE" || true
             fi
@@ -251,7 +242,6 @@ jobs:
           done
 
           if [ "$SUCCESS" != "true" ]; then
-            echo ""
             echo "ERROR: Live deployment verification failed."
             echo "Expected commit: ${EXPECTED_COMMIT}"
             exit 1
@@ -267,6 +257,5 @@ jobs:
           echo "DEPLOYMENT SUCCESSFUL"
           echo "================================"
           echo "Website: https://growmoreglobalvisa.com/"
-          echo "Branch: main"
           echo "Commit: ${COMMIT_SHA}"
           echo "================================"

@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-
   workflow_dispatch:
 
 permissions:
@@ -46,25 +45,33 @@ jobs:
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
         run: npm run build
 
-      # 5. Validate production build
-      - name: Verify Production Build
+      # 5. Validate production files
+      - name: Validate Production Build
         run: |
           set -e
 
-          echo "Checking production files..."
+          echo "Checking production build..."
 
           test -f dist/index.html
           test -d dist/assets
 
           if grep -q '/src/main.jsx' dist/index.html; then
-            echo "ERROR: Development entry point found in production HTML."
+            echo "ERROR: Development entry point found."
             exit 1
           fi
 
-          echo "Production JavaScript references:"
-          grep -Eo 'src="[^"]+\.js[^"]*"' dist/index.html || true
+          if ! grep -qE '/assets/[^"]+\.js' dist/index.html; then
+            echo "ERROR: Production JavaScript bundle not found."
+            exit 1
+          fi
 
-          echo "Production build is valid."
+          echo "Production HTML references:"
+          grep -Eo '(src|href)="[^"]+"' dist/index.html | head -30
+
+          echo "Production assets:"
+          find dist/assets -maxdepth 1 -type f
+
+          echo "Build validation successful."
 
       # 6. Add deployment marker
       - name: Add Deployment Marker
@@ -79,50 +86,56 @@ jobs:
 
           let html = fs.readFileSync(file, 'utf8');
 
+          html = html.replace(
+            /<!-- DEPLOYMENT_COMMIT:.*?-->/g,
+            ''
+          );
+
           const marker = `<!-- DEPLOYMENT_COMMIT: ${commit} -->`;
 
-          html = html.replace(/<!-- DEPLOYMENT_COMMIT:.*?-->/g, '');
-
-          html = html.replace('</head>', `${marker}\n</head>`);
+          if (html.includes('</head>')) {
+            html = html.replace('</head>', `${marker}\n</head>`);
+          } else {
+            html += `\n${marker}\n`;
+          }
 
           fs.writeFileSync(file, html);
 
-          console.log(`Deployment marker added: ${commit}`);
+          console.log(`Deployment marker: ${commit}`);
           NODE
 
-      # 7. Verify marker
-      - name: Verify Build Marker
+      # 7. Verify deployment marker
+      - name: Verify Build
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
+          set -e
+
           grep -q "$EXPECTED_COMMIT" dist/index.html
+
           echo "Build marker verified."
 
-      # 8. Test FTP connectivity
+      # 8. Test FTP connection
       - name: Test Hostinger FTP Connection
         run: |
-          echo "Testing FTP connection to Hostinger..."
-          echo "Host: 145.223.17.63"
-          echo "Port: 21"
+          echo "Testing Hostinger FTP connection..."
 
           for attempt in {1..5}; do
-            echo "Connection attempt: $attempt"
+            echo "Attempt: $attempt"
 
             if timeout 15 bash -c \
               '</dev/tcp/145.223.17.63/21' 2>/dev/null; then
-              echo "SUCCESS: FTP port 21 is reachable."
+              echo "FTP connection successful."
               exit 0
             fi
 
-            echo "FTP port 21 is not reachable."
             sleep 10
           done
 
-          echo "ERROR: Cannot connect to FTP server."
-          echo "Check Hostinger FTP hostname, protocol and port."
+          echo "ERROR: Hostinger FTP connection failed."
           exit 1
 
-      # 9. Deploy website to Hostinger
+      # 9. Deploy production files
       - name: Deploy Website to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -134,7 +147,7 @@ jobs:
           security: loose
           timeout: 300000
           local-dir: ./dist/
-          server-dir: /public_html/
+          server-dir: /domains/growmoreglobalvisa.com/public_html/
           log-level: verbose
 
       # 10. Verify live deployment
@@ -142,46 +155,53 @@ jobs:
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          set -e
-
           URL="https://growmoreglobalvisa.com/"
+          HTML_FILE="live-index.html"
           FOUND=false
 
-          echo "Checking live website..."
-          echo "Expected commit: $EXPECTED_COMMIT"
+          echo "================================"
+          echo "VERIFYING LIVE WEBSITE"
+          echo "================================"
 
           for attempt in {1..10}; do
-            echo "Verification attempt: $attempt"
+            echo "Attempt: $attempt"
 
-            curl -fsSL \
+            curl -sSL \
               --max-time 30 \
               -H "Cache-Control: no-cache, no-store" \
               -H "Pragma: no-cache" \
               "${URL}?deployment_check=${EXPECTED_COMMIT}_${attempt}" \
-              -o live-index.html || true
+              -o "$HTML_FILE" || true
 
-            if grep -q "$EXPECTED_COMMIT" live-index.html 2>/dev/null; then
+            if grep -q "$EXPECTED_COMMIT" "$HTML_FILE" 2>/dev/null; then
               FOUND=true
-              echo "SUCCESS: Latest deployment marker found."
+              echo "SUCCESS: Latest commit is live."
               break
             fi
 
-            echo "Latest deployment marker not found."
+            echo "Latest commit not detected."
             sleep 10
           done
 
           echo ""
-          echo "Live JavaScript references:"
-          grep -Eo 'src="[^"]+\.js[^"]*"' live-index.html || true
+          echo "LIVE JAVASCRIPT REFERENCES:"
+          grep -Eo 'src="[^"]+\.js[^"]*"' "$HTML_FILE" || true
 
-          if grep -q '/src/main.jsx' live-index.html 2>/dev/null; then
-            echo "WARNING: Live website is serving development HTML."
+          echo ""
+          echo "LIVE DEVELOPMENT ENTRY CHECK:"
+
+          if grep -q '/src/main.jsx' "$HTML_FILE" 2>/dev/null; then
+            echo "ERROR: Live website still references /src/main.jsx"
           fi
+
+          echo ""
+          echo "LIVE DEPLOYMENT MARKER:"
+
+          grep -o 'DEPLOYMENT_COMMIT[^<]*' "$HTML_FILE" || true
 
           if [ "$FOUND" = true ]; then
             echo "Deployment verified successfully."
           else
-            echo "ERROR: FTP upload completed but live marker was not found."
-            echo "Check Hostinger document root and caching."
+            echo "ERROR: Live website is not serving the expected build."
             exit 1
           fi

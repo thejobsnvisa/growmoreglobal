@@ -1,5 +1,5 @@
-
-name: Deploy React App to Hostinger
+```yaml
+name: Deploy React App to Hostinger via FTP
 
 on:
   push:
@@ -17,13 +17,13 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build, Deploy and Verify
+    name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest code
-      - name: Checkout Repository
+      # 1. Checkout latest main branch
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       # 2. Setup Node.js
@@ -34,170 +34,121 @@ jobs:
           cache: npm
 
       # 3. Install dependencies
-      - name: Install Dependencies
+      - name: Install dependencies
         run: npm ci
 
-      # 4. Build React application
-      - name: Build React Application
+      # 4. Build production website
+      - name: Build production website
+        run: npm run build
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
           VITE_NEWS_SHEET_URL: ${{ secrets.VITE_NEWS_SHEET_URL }}
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
-        run: npm run build
 
       # 5. Verify build output
-      - name: Verify Build Files
-        shell: bash
+      - name: Verify production build
         run: |
-          set -e
-
           if [ ! -f "dist/index.html" ]; then
-            echo "ERROR: dist/index.html not found."
+            echo "ERROR: dist/index.html was not generated."
             exit 1
           fi
 
-          echo "Build completed successfully."
+          echo "Production build generated successfully."
           ls -lah dist/
 
-      # 6. Add unique deployment marker
-      - name: Add Deployment Marker
-        shell: bash
-        env:
-          EXPECTED_COMMIT: ${{ github.sha }}
+      # 6. Add deployment commit marker
+      - name: Add deployment marker
         run: |
-          set -e
-
           python3 - <<'PY'
           import os
-          from pathlib import Path
-
-          index = Path("dist/index.html")
-          html = index.read_text(encoding="utf-8")
-
-          commit = os.environ["EXPECTED_COMMIT"]
-          marker = f'<meta name="deployment-commit" content="{commit}">'
-
-          if "</head>" not in html:
-              raise SystemExit("ERROR: Closing head tag not found.")
-
-          # Remove an older marker before adding the new one.
           import re
+
+          path = "dist/index.html"
+          commit = os.environ["GITHUB_SHA"]
+
+          with open(path, "r", encoding="utf-8") as file:
+              html = file.read()
+
           html = re.sub(
-              r'<meta\s+name=["\']deployment-commit["\'][^>]*>',
-              '',
-              html,
-              flags=re.IGNORECASE
+              r'<meta name="deployment-commit" content="[^"]*"\s*/?>',
+              "",
+              html
           )
 
-          html = html.replace("</head>", f"  {marker}\n</head>", 1)
+          marker = f'<meta name="deployment-commit" content="{commit}">'
 
-          index.write_text(html, encoding="utf-8")
+          if "</head>" in html:
+              html = html.replace("</head>", f"  {marker}\n</head>", 1)
+          else:
+              html = marker + "\n" + html
 
-          print("Deployment marker added:")
-          print(marker)
+          with open(path, "w", encoding="utf-8") as file:
+              file.write(html)
+
+          print(f"Deployment marker added: {commit}")
           PY
+        env:
+          GITHUB_SHA: ${{ github.sha }}
 
-          echo "Checking build marker..."
-          grep -F "deployment-commit" dist/index.html
+      # 7. Test FTP server connection
+      - name: Test Hostinger FTP connection
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y netcat-openbsd
 
-      # 7. Upload website to Hostinger
-      - name: Upload Website to Hostinger
+          echo "Testing FTP connection..."
+          echo "FTP Host: ${{ secrets.FTP_SERVER }}"
+          echo "FTP Port: 21"
+
+          nc -vz -w 20 "${{ secrets.FTP_SERVER }}" 21
+
+      # 8. Deploy to Hostinger
+      - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-
           protocol: ftp
           port: 21
           security: loose
-
           local-dir: ./dist/
           server-dir: /public_html/
-
           timeout: 300000
           log-level: verbose
 
-      # 8. Verify live deployment
-      - name: Verify Live Deployment
-        shell: bash
-        env:
-          EXPECTED_COMMIT: ${{ github.sha }}
+      # 9. Verify deployed website
+      - name: Verify live deployment
         run: |
-          set -e
-
+          COMMIT="${GITHUB_SHA}"
           URL="https://growmoreglobalvisa.com/"
 
-          echo "================================"
-          echo "LIVE DEPLOYMENT VERIFICATION"
-          echo "================================"
+          echo "Checking live website..."
+          echo "Expected commit: ${COMMIT}"
 
-          echo "Expected commit: ${EXPECTED_COMMIT}"
+          for attempt in $(seq 1 10); do
+            echo "Verification attempt ${attempt}/10"
 
-          for attempt in {1..10}; do
-
-            echo ""
-            echo "Verification attempt: ${attempt}"
-
-            HTTP_STATUS=$(curl -sSL \
-              --compressed \
+            HTML=$(curl -sSL --compressed \
               --connect-timeout 20 \
               --max-time 60 \
               -H "Cache-Control: no-cache, no-store, must-revalidate" \
               -H "Pragma: no-cache" \
-              "${URL}?deployment=${EXPECTED_COMMIT}_${attempt}" \
-              -o live.html \
-              -w "%{http_code}")
+              "${URL}?deployment_check=${COMMIT}_${attempt}")
 
-            echo "HTTP Status: ${HTTP_STATUS}"
-
-            if [ "${HTTP_STATUS}" = "200" ]; then
-
-              if grep -Fq \
-                "name=\"deployment-commit\" content=\"${EXPECTED_COMMIT}\"" \
-                live.html; then
-
-                echo ""
-                echo "SUCCESS: Latest deployment is LIVE."
-                echo "Verified commit: ${EXPECTED_COMMIT}"
-
-                echo ""
-                echo "Live page title:"
-                grep -o '<title>[^<]*</title>' live.html || true
-
-                exit 0
-              fi
-
-              echo "Latest deployment marker not found."
-
-              echo "Current live deployment marker:"
-              grep -o 'name="deployment-commit" content="[^"]*"' \
-                live.html || true
-
-            else
-              echo "Website returned HTTP ${HTTP_STATUS}."
+            if echo "$HTML" | grep -Fq \
+              "<meta name=\"deployment-commit\" content=\"${COMMIT}\">"; then
+              echo "SUCCESS: Latest deployment is live."
+              exit 0
             fi
 
+            echo "Latest deployment marker not found yet."
             sleep 10
           done
 
-          echo ""
-          echo "================================"
-          echo "LIVE DEPLOYMENT VERIFICATION FAILED"
-          echo "================================"
-
-          echo "Expected commit: ${EXPECTED_COMMIT}"
-
-          echo ""
-          echo "Live response headers:"
-
-          curl -sSI "https://growmoreglobalvisa.com/" \
-            | grep -iE \
-              'HTTP/|server:|last-modified:|etag:|age:|cache' || true
-
-          echo ""
-          echo "The live website is not serving the expected deployment."
-
+          echo "ERROR: FTP deployment completed, but the live website does not show the latest commit marker."
           exit 1
+```
+

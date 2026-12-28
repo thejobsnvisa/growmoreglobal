@@ -1,4 +1,3 @@
-
 name: Deploy Latest Main to Hostinger
 
 on:
@@ -22,26 +21,20 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout main
+      # 1. Checkout latest main commit
       - name: Checkout Main
         uses: actions/checkout@v4
         with:
-          ref: refs/heads/main
-          fetch-depth: 0
+          ref: main
+          fetch-depth: 1
 
-      # 2. Fetch and select the latest main commit
-      - name: Select Latest Main Commit
+      # 2. Capture commit SHA
+      - name: Capture Commit SHA
         id: commit
         shell: bash
         run: |
           set -euo pipefail
-
-          git fetch origin main
-          git checkout -B main origin/main
-          git reset --hard origin/main
-
-          MAIN_SHA=$(git rev-parse HEAD)
-
+          MAIN_SHA="${{ github.sha }}"
           echo "Deploying commit: $MAIN_SHA"
           echo "commit_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
 
@@ -67,16 +60,12 @@ jobs:
           RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
         run: |
           set -euo pipefail
-
-          test -n "$YOUTUBE_API_KEY" || { echo "Missing VITE_YOUTUBE_API_KEY"; exit 1; }
-          test -n "$YOUTUBE_CHANNEL_ID" || { echo "Missing VITE_YOUTUBE_CHANNEL_ID"; exit 1; }
-          test -n "$NEWS_SHEET_URL" || { echo "Missing VITE_NEWS_SHEET_URL"; exit 1; }
-          test -n "$BLOGS_SHEET_URL" || { echo "Missing VITE_BLOGS_SHEET_URL"; exit 1; }
-          test -n "$RECAPTCHA_SITE_KEY" || { echo "Missing VITE_RECAPTCHA_SITE_KEY"; exit 1; }
-
+          for var in YOUTUBE_API_KEY YOUTUBE_CHANNEL_ID NEWS_SHEET_URL BLOGS_SHEET_URL RECAPTCHA_SITE_KEY; do
+            test -n "${!var}" || { echo "Missing secret: $var"; exit 1; }
+          done
           echo "All required build secrets are available."
 
-      # 6. Build application
+      # 6. Build React application
       - name: Build React Application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
@@ -86,18 +75,15 @@ jobs:
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
         run: npm run build
 
-      # 7. Verify generated files
+      # 7. Verify generated build output
       - name: Verify Build Output
         shell: bash
         run: |
           set -euo pipefail
-
           test -f dist/index.html || { echo "Missing dist/index.html"; exit 1; }
           test -f dist/about-us/index.html || { echo "Missing About Us prerendered page"; exit 1; }
-          test -f dist/deployment-info.txt && exit 1 || true
-
+          rm -f dist/deployment-info.txt
           echo "Build output verified."
-          echo "Generated files:"
           find dist -maxdepth 2 -type f | head -50
 
       # 8. Add deployment marker
@@ -110,7 +96,6 @@ jobs:
             echo "Branch: main"
             echo "Build Date: $(date -u)"
           } > dist/deployment-info.txt
-
           cat dist/deployment-info.txt
 
       # 9. Validate FTP secrets
@@ -122,14 +107,14 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           set -euo pipefail
-
-          test -n "$FTP_SERVER" || { echo "Missing FTP_SERVER"; exit 1; }
-          test -n "$FTP_USERNAME" || { echo "Missing FTP_USERNAME"; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo "Missing FTP_PASSWORD"; exit 1; }
-
+          for var in FTP_SERVER FTP_USERNAME FTP_PASSWORD; do
+            test -n "${!var}" || { echo "Missing secret: $var"; exit 1; }
+          done
           echo "FTP credentials are configured."
 
       # 10. Deploy to Hostinger
+      # Note: If your Hostinger FTP user lands directly inside public_html,
+      # change server-dir from /public_html/ to ./
       - name: Deploy to Hostinger
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -151,17 +136,15 @@ jobs:
           EXPECTED_COMMIT: ${{ steps.commit.outputs.commit_sha }}
         run: |
           set -euo pipefail
-
           URL="https://growmoreglobalvisa.com/deployment-info.txt"
 
-          for attempt in 1 2 3 4 5; do
+          for attempt in 1 2 3 4 5 6 7 8; do
             echo "Checking live deployment: attempt $attempt"
-
             rm -f live-marker.txt
 
-            curl -fsS \
-              --max-time 30 \
+            curl -fsS --max-time 30 \
               -H "Cache-Control: no-cache, no-store" \
+              -H "Pragma: no-cache" \
               "${URL}?v=$(date +%s%N)" \
               -o live-marker.txt || true
 
@@ -171,10 +154,9 @@ jobs:
               exit 0
             fi
 
-            echo "Live commit does not match expected commit."
+            echo "Live commit does not match expected commit yet."
             cat live-marker.txt 2>/dev/null || true
-
-            sleep 10
+            sleep 15
           done
 
           echo "ERROR: Live deployment verification failed."

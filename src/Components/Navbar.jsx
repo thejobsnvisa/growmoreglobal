@@ -79,15 +79,15 @@ const Navbar = () => {
       dropdown: [
         {
           name: "Videos",
-          path: "/latest-update/videos",
+          path: "/latest-update/videos/",
         },
         {
           name: "News",
-          path: "/latest-update/news",
+          path: "/latest-update/news/",
         },
         {
           name: "Blogs",
-          path: "/latest-update/blogs",
+          path: "/latest-update/blogs/",
         },
       ],
     },

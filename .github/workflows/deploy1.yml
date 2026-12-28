@@ -77,7 +77,11 @@ jobs:
           marker = f"<!-- DEPLOYMENT_COMMIT:{os.environ['COMMIT_SHA']} -->"
 
           if "</body>" in html:
-              html = html.replace("</body>", marker + "\n</body>", 1)
+              html = html.replace(
+                  "</body>",
+                  marker + "\n</body>",
+                  1
+              )
           else:
               html += "\n" + marker
 
@@ -86,7 +90,12 @@ jobs:
           print("Deployment marker added.")
           PY
 
+          echo "Checking local build..."
           grep -F "DEPLOYMENT_COMMIT:${COMMIT_SHA}" dist/index.html
+
+          echo "Local file information:"
+          ls -lh dist/index.html
+          sha256sum dist/index.html
 
       # 6. Validate FTP credentials
       - name: Validate FTP configuration
@@ -97,9 +106,20 @@ jobs:
         run: |
           set -e
 
-          test -n "$FTP_SERVER" || exit 1
-          test -n "$FTP_USERNAME" || exit 1
-          test -n "$FTP_PASSWORD" || exit 1
+          test -n "$FTP_SERVER" || {
+            echo "FTP_SERVER is missing"
+            exit 1
+          }
+
+          test -n "$FTP_USERNAME" || {
+            echo "FTP_USERNAME is missing"
+            exit 1
+          }
+
+          test -n "$FTP_PASSWORD" || {
+            echo "FTP_PASSWORD is missing"
+            exit 1
+          }
 
           echo "FTP configuration is available."
 
@@ -127,7 +147,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y lftp
 
-      # 9. Verify uploaded file directly from Hostinger
+      # 9. Verify uploaded Hostinger file
       - name: Verify Hostinger FTP file
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -147,8 +167,6 @@ jobs:
           set ftp:passive-mode true
           set net:timeout 30
           set net:max-retries 2
-
-          # Disable certificate verification for this diagnostic connection.
           set ssl:verify-certificate no
 
           cd /public_html
@@ -169,20 +187,92 @@ jobs:
           else
             echo "ERROR: Latest marker missing from Hostinger."
 
-            echo "Remote markers:"
-            grep -o 'DEPLOYMENT_COMMIT:[^ ]*' /tmp/hostinger-index.html || true
-
-            echo "Remote title tags:"
-            grep -o '<title>[^<]*</title>' /tmp/hostinger-index.html || true
-
-            echo "Remote HTML preview:"
-            head -c 2000 /tmp/hostinger-index.html || true
+            grep -o 'DEPLOYMENT_COMMIT:[^ ]*' \
+              /tmp/hostinger-index.html || true
 
             exit 1
           fi
 
-      # 10. Verify live website
-      - name: Verify live deployment
+          echo ""
+          echo "Hostinger file size:"
+          wc -c /tmp/hostinger-index.html
+
+          echo "Hostinger file hash:"
+          sha256sum /tmp/hostinger-index.html
+
+      # 10. Diagnose live website response
+      - name: Diagnose live website response
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -e
+
+          MARKER="DEPLOYMENT_COMMIT:${EXPECTED_COMMIT}"
+          URL="https://growmoreglobalvisa.com/"
+
+          echo "================================"
+          echo "LIVE WEBSITE DIAGNOSTICS"
+          echo "================================"
+
+          curl -sSL --compressed \
+            --max-time 30 \
+            -D /tmp/live-headers.txt \
+            -H "Cache-Control: no-cache, no-store, max-age=0" \
+            -H "Pragma: no-cache" \
+            "${URL}?diagnostic=${EXPECTED_COMMIT}" \
+            -o /tmp/live-index.html
+
+          echo ""
+          echo "HTTP RESPONSE HEADERS"
+          cat /tmp/live-headers.txt
+
+          echo ""
+          echo "LIVE WEBSITE MARKER"
+
+          if grep -Fq "$MARKER" /tmp/live-index.html; then
+            echo "SUCCESS: Latest marker found."
+            echo "LIVE_DEPLOYMENT_VERIFIED=true" >> "$GITHUB_ENV"
+          else
+            echo "WARNING: Latest marker missing."
+            echo "LIVE_DEPLOYMENT_VERIFIED=false" >> "$GITHUB_ENV"
+          fi
+
+          echo ""
+          echo "LIVE PAGE TITLES"
+          grep -o '<title>[^<]*</title>' \
+            /tmp/live-index.html || true
+
+          echo ""
+          echo "LIVE HTML FILE SIZE"
+          wc -c /tmp/live-index.html
+
+          echo ""
+          echo "LIVE SERVER INFORMATION"
+          grep -iE '^(server|via|x-cache|cf-cache-status|age|location):' \
+            /tmp/live-headers.txt || true
+
+          echo ""
+          echo "LIVE HTML HASH"
+          sha256sum /tmp/live-index.html
+
+          echo ""
+          echo "UPLOADED HOSTINGER HTML HASH"
+          sha256sum /tmp/hostinger-index.html
+
+          echo ""
+          echo "================================"
+          echo "LIVE RESPONSE COMPARISON"
+          echo "================================"
+
+          if cmp -s /tmp/hostinger-index.html /tmp/live-index.html; then
+            echo "FTP and live HTML files are identical."
+          else
+            echo "FTP and live HTML files are different."
+          fi
+
+      # 11. Retry live verification
+      - name: Retry live deployment verification
+        if: env.LIVE_DEPLOYMENT_VERIFIED != 'true'
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
@@ -192,12 +282,12 @@ jobs:
           MARKER="DEPLOYMENT_COMMIT:${EXPECTED_COMMIT}"
 
           echo "================================"
-          echo "LIVE WEBSITE VERIFICATION"
+          echo "LIVE DEPLOYMENT RETRY"
           echo "================================"
 
           SUCCESS=false
 
-          for i in {1..10}; do
+          for i in {1..6}; do
             echo ""
             echo "Verification attempt: $i"
 
@@ -213,29 +303,18 @@ jobs:
               --write-out "%{http_code}" \
               -H "Cache-Control: no-cache, no-store, max-age=0" \
               -H "Pragma: no-cache" \
-              "${URL}?deployment_check=${EXPECTED_COMMIT}&attempt=${i}")
+              "${URL}?retry=${EXPECTED_COMMIT}-${i}")
 
             echo "HTTP Status: ${HTTP_STATUS}"
 
             if [ "$HTTP_STATUS" = "200" ] && grep -Fq "$MARKER" "$TEMP_FILE"; then
-              echo "SUCCESS: Latest deployment is live."
+              echo "SUCCESS: Latest deployment verified."
               SUCCESS=true
               rm -f "$TEMP_FILE"
               break
             fi
 
-            echo "Latest deployment marker not found."
-
-            if [ "$i" -eq 10 ]; then
-              echo "Live title tags:"
-              grep -o '<title>[^<]*</title>' "$TEMP_FILE" || true
-
-              echo "Live deployment markers:"
-              grep -o 'DEPLOYMENT_COMMIT:[^ ]*' "$TEMP_FILE" || true
-
-              echo "Live HTML preview:"
-              head -c 2000 "$TEMP_FILE" || true
-            fi
+            echo "Latest marker not found."
 
             rm -f "$TEMP_FILE"
             sleep 10
@@ -247,7 +326,7 @@ jobs:
             exit 1
           fi
 
-      # 11. Deployment summary
+      # 12. Final deployment summary
       - name: Deployment summary
         if: success()
         env:
@@ -257,5 +336,6 @@ jobs:
           echo "DEPLOYMENT SUCCESSFUL"
           echo "================================"
           echo "Website: https://growmoreglobalvisa.com/"
+          echo "Branch: main"
           echo "Commit: ${COMMIT_SHA}"
           echo "================================"

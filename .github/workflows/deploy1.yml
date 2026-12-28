@@ -1,5 +1,5 @@
 
-name: Deploy Latest Main to Hostinger
+name: Deploy React App to Hostinger
 
 on:
   push:
@@ -11,106 +11,85 @@ on:
 permissions:
   contents: read
 
-# Prevent overlapping production deployments.
 concurrency:
   group: hostinger-production
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Build and Deploy Latest Main
+    name: Build and Deploy to Hostinger
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      # 1. Checkout latest main branch
-      - name: Checkout Latest Main
+      # 1. Checkout latest code
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: main
-          fetch-depth: 0
+          fetch-depth: 1
 
-      # 2. Verify latest main commit
-      - name: Verify Main Branch Commit
-        id: commit
-        run: |
-          set -e
-
-          git fetch origin main
-
-          MAIN_SHA=$(git rev-parse origin/main)
-          CHECKOUT_SHA=$(git rev-parse HEAD)
-
-          echo "Latest main SHA: $MAIN_SHA"
-          echo "Checked out SHA: $CHECKOUT_SHA"
-
-          if [ "$CHECKOUT_SHA" != "$MAIN_SHA" ]; then
-            echo "ERROR: Checkout does not match latest main."
-            exit 1
-          fi
-
-          echo "commit_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
-
-      # 3. Setup Node.js
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      # 4. Install dependencies
-      - name: Install Dependencies
+      # 3. Install dependencies
+      - name: Install dependencies
         run: npm ci
 
-      # 5. Build React application
-      - name: Build React Application
+      # 4. Build React application
+      - name: Build application
         env:
           VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
           VITE_YOUTUBE_CHANNEL_ID: ${{ secrets.VITE_YOUTUBE_CHANNEL_ID }}
           VITE_NEWS_SHEET_URL: ${{ secrets.VITE_NEWS_SHEET_URL }}
           VITE_BLOGS_SHEET_URL: ${{ secrets.VITE_BLOGS_SHEET_URL }}
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
+        run: npm run build
+
+      # 5. Add unique deployment marker to index.html
+      - name: Add deployment marker
+        env:
+          COMMIT_SHA: ${{ github.sha }}
         run: |
           set -e
-          npm run build
-
-      # 6. Validate build output
-      - name: Validate Build Output
-        run: |
-          set -e
-
-          if [ ! -d "dist" ]; then
-            echo "ERROR: dist directory not found."
-            exit 1
-          fi
 
           if [ ! -f "dist/index.html" ]; then
             echo "ERROR: dist/index.html not found."
             exit 1
           fi
 
-          echo "Build validation successful."
-          ls -lah dist/
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
 
-      # 7. Add deployment marker to index.html
-      - name: Create Deployment Marker
-        env:
-          COMMIT_SHA: ${{ steps.commit.outputs.commit_sha }}
-        run: |
-          set -e
+          file_path = Path("dist/index.html")
+          html = file_path.read_text(encoding="utf-8")
 
-          MARKER="DEPLOYMENT_COMMIT:${COMMIT_SHA}"
+          commit = os.environ["COMMIT_SHA"]
+          marker = f"<!-- DEPLOYMENT_COMMIT:{commit} -->"
 
-          # Remove any old marker before adding the new one.
-          sed -i '/DEPLOYMENT_COMMIT:/d' dist/index.html
+          if marker not in html:
+              if "</body>" in html:
+                  html = html.replace(
+                      "</body>",
+                      f"{marker}\n</body>",
+                      1
+                  )
+              else:
+                  html += "\n" + marker
 
-          echo "<!-- ${MARKER} -->" >> dist/index.html
+          file_path.write_text(html, encoding="utf-8")
+          print(f"Added deployment marker: {marker}")
+          PY
 
-          echo "Deployment marker created:"
-          tail -c 200 dist/index.html
+          echo "Checking deployment marker..."
+          grep -F "DEPLOYMENT_COMMIT:${COMMIT_SHA}" dist/index.html
 
-      # 8. Validate FTP secrets
-      - name: Validate FTP Secrets
+      # 6. Validate FTP credentials
+      - name: Validate FTP secrets
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
@@ -133,12 +112,10 @@ jobs:
             exit 1
           fi
 
-          echo "FTP secrets are present."
-          echo "FTP server: $FTP_SERVER"
-          echo "FTP username is configured."
+          echo "FTP credentials are configured."
 
-      # 9. Deploy to Hostinger
-      - name: Deploy to Hostinger
+      # 7. Deploy dist folder to Hostinger
+      - name: Deploy to Hostinger via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -155,50 +132,68 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      # 10. Verify live deployment using homepage
-      - name: Verify Live Deployment
+      # 8. Verify live deployment
+      - name: Verify live deployment
         env:
-          EXPECTED_COMMIT: ${{ steps.commit.outputs.commit_sha }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -e
 
           URL="https://growmoreglobalvisa.com/"
+          MARKER="DEPLOYMENT_COMMIT:${EXPECTED_COMMIT}"
 
-          for attempt in 1 2 3 4 5 6; do
-            echo "================================"
-            echo "Deployment verification: $attempt"
-            echo "================================"
+          echo "================================"
+          echo "Starting deployment verification"
+          echo "================================"
 
-            rm -f live-homepage.html
+          for i in {1..10}; do
+            echo ""
+            echo "Deployment verification: $i"
 
-            HTTP_CODE=$(curl -sS \
-              --connect-timeout 15 \
+            TEMP_FILE=$(mktemp)
+
+            HTTP_STATUS=$(curl \
+              --silent \
+              --show-error \
+              --location \
+              --compressed \
               --max-time 30 \
+              --output "$TEMP_FILE" \
+              --write-out "%{http_code}" \
               -H "Cache-Control: no-cache, no-store" \
               -H "Pragma: no-cache" \
-              -w "%{http_code}" \
-              "${URL}?deploy_check=$(date +%s%N)" \
-              -o live-homepage.html) || HTTP_CODE="000"
+              "${URL}?deployment_check=${EXPECTED_COMMIT}&attempt=${i}")
 
-            echo "HTTP Status: $HTTP_CODE"
+            echo "HTTP Status: ${HTTP_STATUS}"
 
-            if [ "$HTTP_CODE" = "200" ] && \
-              grep -Fq "DEPLOYMENT_COMMIT:${EXPECTED_COMMIT}" live-homepage.html; then
+            if [ "$HTTP_STATUS" = "200" ] && grep -Fq "$MARKER" "$TEMP_FILE"; then
+              echo ""
+              echo "================================"
+              echo "SUCCESS: Deployment verified!"
+              echo "================================"
+              echo "Website: ${URL}"
+              echo "Deployed commit: ${EXPECTED_COMMIT}"
 
-              echo "SUCCESS: Latest main commit is live!"
-              echo "Verified commit: $EXPECTED_COMMIT"
-
+              rm -f "$TEMP_FILE"
               exit 0
             fi
 
             echo "Deployment marker not found yet."
+
+            if [ "$i" -eq 10 ]; then
+              echo ""
+              echo "ERROR: Live deployment verification failed."
+              echo "Expected commit: ${EXPECTED_COMMIT}"
+              echo "Final HTTP status: ${HTTP_STATUS}"
+              echo "Homepage response preview:"
+
+              head -c 1500 "$TEMP_FILE" || true
+              echo ""
+
+              rm -f "$TEMP_FILE"
+              exit 1
+            fi
+
+            rm -f "$TEMP_FILE"
             sleep 10
           done
-
-          echo "ERROR: Live deployment verification failed."
-          echo "Expected commit: $EXPECTED_COMMIT"
-
-          echo "Final homepage response:"
-          head -c 1500 live-homepage.html || true
-
-          exit 1

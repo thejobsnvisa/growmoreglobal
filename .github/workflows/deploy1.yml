@@ -19,7 +19,7 @@ jobs:
   deploy:
     name: Build, Deploy and Verify
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
 
     steps:
       # 1. Checkout repository
@@ -49,7 +49,7 @@ jobs:
           VITE_RECAPTCHA_SITE_KEY: ${{ secrets.VITE_RECAPTCHA_SITE_KEY }}
         run: npm run build
 
-      # 5. Add unique deployment marker
+      # 5. Add deployment marker
       - name: Add deployment marker
         env:
           COMMIT_SHA: ${{ github.sha }}
@@ -58,6 +58,7 @@ jobs:
 
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
           path = Path("dist/index.html")
@@ -66,34 +67,28 @@ jobs:
               raise SystemExit("ERROR: dist/index.html not found")
 
           html = path.read_text(encoding="utf-8")
-          marker = f"<!-- DEPLOYMENT_COMMIT:{os.environ['COMMIT_SHA']} -->"
 
-          # Remove only previous deployment marker comments.
-          import re
           html = re.sub(
               r"<!-- DEPLOYMENT_COMMIT:[^>]*-->",
               "",
               html
           )
 
+          marker = f"<!-- DEPLOYMENT_COMMIT:{os.environ['COMMIT_SHA']} -->"
+
           if "</body>" in html:
-              html = html.replace(
-                  "</body>",
-                  marker + "\n</body>",
-                  1
-              )
+              html = html.replace("</body>", marker + "\n</body>", 1)
           else:
               html += "\n" + marker
 
           path.write_text(html, encoding="utf-8")
 
-          print("Deployment marker added successfully.")
+          print("Deployment marker added.")
           PY
 
-          echo "Checking local build marker..."
+          echo "Verifying local build..."
           grep -F "DEPLOYMENT_COMMIT:${COMMIT_SHA}" dist/index.html
 
-          echo "Build file information:"
           ls -lh dist/index.html
 
       # 6. Validate FTP secrets
@@ -106,21 +101,21 @@ jobs:
           set -e
 
           test -n "$FTP_SERVER" || {
-            echo "FTP_SERVER is missing"
+            echo "ERROR: FTP_SERVER missing"
             exit 1
           }
 
           test -n "$FTP_USERNAME" || {
-            echo "FTP_USERNAME is missing"
+            echo "ERROR: FTP_USERNAME missing"
             exit 1
           }
 
           test -n "$FTP_PASSWORD" || {
-            echo "FTP_PASSWORD is missing"
+            echo "ERROR: FTP_PASSWORD missing"
             exit 1
           }
 
-          echo "FTP secrets are configured."
+          echo "FTP configuration is available."
 
       # 7. Deploy to Hostinger
       - name: Deploy to Hostinger via FTP
@@ -140,8 +135,60 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      # 8. Check local and live deployment
-      - name: Diagnose and verify deployment
+      # 8. Install FTP diagnostic tool
+      - name: Install FTP diagnostic tool
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lftp
+
+      # 9. Verify actual file on Hostinger
+      - name: Verify Hostinger FTP file
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: |
+          set -e
+
+          MARKER="DEPLOYMENT_COMMIT:${EXPECTED_COMMIT}"
+
+          echo "================================"
+          echo "HOSTINGER FTP VERIFICATION"
+          echo "================================"
+
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER" <<'EOF'
+          set ftp:passive-mode true
+          set net:timeout 30
+          set net:max-retries 2
+          cd /public_html
+          echo "FTP current directory:"
+          pwd
+          echo "Remote index.html:"
+          ls -l index.html
+          get index.html -o /tmp/hostinger-index.html
+          bye
+          EOF
+
+          if grep -Fq "$MARKER" /tmp/hostinger-index.html; then
+            echo "SUCCESS: Latest index.html exists on Hostinger."
+          else
+            echo "ERROR: Latest marker missing from Hostinger FTP file."
+
+            echo "Remote markers:"
+            grep -o 'DEPLOYMENT_COMMIT:[^ ]*' /tmp/hostinger-index.html || true
+
+            echo "Remote title tags:"
+            grep -o '<title>[^<]*</title>' /tmp/hostinger-index.html || true
+
+            echo "Remote HTML preview:"
+            head -c 2000 /tmp/hostinger-index.html || true
+
+            exit 1
+          fi
+
+      # 10. Verify live website
+      - name: Verify live deployment
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
@@ -151,18 +198,7 @@ jobs:
           MARKER="DEPLOYMENT_COMMIT:${EXPECTED_COMMIT}"
 
           echo "================================"
-          echo "1. LOCAL BUILD VERIFICATION"
-          echo "================================"
-
-          if ! grep -Fq "$MARKER" dist/index.html; then
-            echo "ERROR: Local marker missing."
-            exit 1
-          fi
-
-          echo "SUCCESS: Local marker exists."
-
-          echo "================================"
-          echo "2. LIVE DEPLOYMENT VERIFICATION"
+          echo "LIVE WEBSITE VERIFICATION"
           echo "================================"
 
           SUCCESS=false
@@ -188,43 +224,26 @@ jobs:
             echo "HTTP Status: ${HTTP_STATUS}"
 
             if [ "$HTTP_STATUS" = "200" ] && grep -Fq "$MARKER" "$TEMP_FILE"; then
-              echo ""
               echo "SUCCESS: Latest deployment is live."
-              echo "Commit: ${EXPECTED_COMMIT}"
-
               SUCCESS=true
               rm -f "$TEMP_FILE"
               break
             fi
 
-            echo "Deployment marker not found."
+            echo "Latest deployment marker not found."
 
             if [ "$i" -eq 10 ]; then
               echo ""
-              echo "================================"
-              echo "DEPLOYMENT DIAGNOSTICS"
-              echo "================================"
-
-              echo "Expected marker:"
-              echo "$MARKER"
-
-              echo ""
-              echo "Live page title tags:"
+              echo "Live HTML title tags:"
               grep -o '<title>[^<]*</title>' "$TEMP_FILE" || true
 
               echo ""
-              echo "Markers found in live HTML:"
+              echo "Live markers:"
               grep -o 'DEPLOYMENT_COMMIT:[^ ]*' "$TEMP_FILE" || true
 
               echo ""
               echo "Live HTML preview:"
               head -c 2000 "$TEMP_FILE" || true
-
-              echo ""
-              echo "ERROR: Deployment verification failed."
-
-              rm -f "$TEMP_FILE"
-              exit 1
             fi
 
             rm -f "$TEMP_FILE"
@@ -232,11 +251,13 @@ jobs:
           done
 
           if [ "$SUCCESS" != "true" ]; then
-            echo "ERROR: Deployment was not verified."
+            echo ""
+            echo "ERROR: Live deployment verification failed."
+            echo "Expected commit: ${EXPECTED_COMMIT}"
             exit 1
           fi
 
-      # 9. Final deployment summary
+      # 11. Deployment summary
       - name: Deployment summary
         if: success()
         env:

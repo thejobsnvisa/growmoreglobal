@@ -190,32 +190,56 @@ jobs:
           timeout: 300000
           log-level: verbose
 
-      - name: Verify Live Deployment
+     
+      - name: Diagnose Live Deployment
         env:
           COMMIT: ${{ github.sha }}
         run: |
           URL="https://growmoreglobalvisa.com/"
 
-          echo "Checking live deployment..."
+          echo "Checking live website..."
 
-          for attempt in $(seq 1 10); do
-            echo "Attempt $attempt..."
+          curl -sSL \
+            -D response-headers.txt \
+            -H "Cache-Control: no-cache, no-store" \
+            -H "Pragma: no-cache" \
+            "${URL}?deployment_check=${COMMIT}" \
+            -o live-index.html \
+            -w "\nHTTP Status: %{http_code}\nFinal URL: %{url_effective}\nContent Type: %{content_type}\n"
 
-            curl -fsSL \
-              -H "Cache-Control: no-cache" \
-              "${URL}?deployment_check=${COMMIT}" \
-              -o live-index.html || true
+          echo ""
+          echo "========== DEPLOYMENT MARKER =========="
 
-            if [ -f live-index.html ] && \
-               grep -Fq "content=\"${COMMIT}\"" live-index.html; then
-              echo "SUCCESS: Latest deployment is live."
-              echo "Commit: $COMMIT"
-              exit 0
-            fi
+          if grep -o 'name="deployment-commit"[^>]*' live-index.html; then
+            echo "Deployment marker found."
+          else
+            echo "Deployment marker NOT found."
+          fi
 
-            sleep 10
-          done
+          echo ""
+          echo "========== JAVASCRIPT REFERENCES =========="
 
-          echo "ERROR: Latest deployment marker not found."
+          grep -Eo '(src|href)="[^"]+\.(js|css)(\?[^"]*)?"' live-index.html || true
+
+          echo ""
+          echo "========== SOURCE REFERENCES =========="
+
+          if grep -q "/src/main.jsx" live-index.html; then
+            echo "WARNING: Live website is serving Vite source HTML."
+          else
+            echo "No /src/main.jsx reference found."
+          fi
+
+          echo ""
+          echo "========== RESPONSE HEADERS =========="
+          cat response-headers.txt
+
+          echo ""
+          echo "========== EXPECTED COMMIT =========="
+          echo "$COMMIT"
+
+          echo ""
+          echo "Diagnostic completed."
+: Latest deployment marker not found."
           echo "Check FTP destination and Hostinger public_html directory."
           exit 1

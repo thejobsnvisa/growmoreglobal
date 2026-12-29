@@ -182,7 +182,7 @@ const Dependent = () => {
               What is a
             </p>
 
-            <h1
+            <h2
               className="
                 m-0
                 mt-1
@@ -198,7 +198,7 @@ const Dependent = () => {
               "
             >
               Dependent Visa?
-            </h1>
+            </h2>
           </div>
 
           {/* ================= MAIN CONTENT ================= */}

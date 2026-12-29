@@ -131,7 +131,7 @@ const Country = () => {
                 <div className="mt-[-65px] mb-2 flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm">
                   <img
                     src={image}
-                    alt={`${name} landmark`}
+                    alt={`Study in ${name}`}
                     draggable={false}
                     className="h-full w-full object-cover"
                   />

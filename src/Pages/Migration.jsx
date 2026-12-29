@@ -170,7 +170,7 @@ const Migration = () => {
             ml-10
           "
           >
-            Migration
+            Migration Visa Services
           </h1>
         </div>
       </section>

@@ -305,7 +305,7 @@ const Work = () => {
             {/* IMAGE */}
             <img
               src={item.image}
-              alt={item.name}
+              alt={`Work in ${item.name}`}
               className="
                 absolute
                 inset-0

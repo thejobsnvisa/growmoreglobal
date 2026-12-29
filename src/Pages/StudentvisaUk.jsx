@@ -1,10 +1,10 @@
 import img from "../assets/uk1.png";
-import Contact from "../Components/Contact";
 import a3 from "../assets/uk2.png";
 import a4 from "../assets/uk3.png";
 import States6 from "../Components/States6";
 import RequirementsRight10 from "../Components/RequirementsRight10";
 import { Helmet } from "react-helmet-async";
+import Contact3 from "../Components/Contact3";
 
 const StudentvisaUk = () => {
    const url = "https://growmoreglobalvisa.com/services/student-visa/united-kingdom/";
@@ -525,7 +525,7 @@ const StudentvisaUk = () => {
     </div>
   </div>
 </section>
-      <Contact />
+      <Contact3 />
     </>
   );
 };

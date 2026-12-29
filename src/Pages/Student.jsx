@@ -5,6 +5,7 @@ import GlobalVisa1 from "../Components/GlobalVisa1";
 import c3 from "../assets/29.svg";
 import Country from "../Components/Country";
 import { Helmet } from "react-helmet-async";
+import Contact2 from "../Components/Contact2";
 
 const Student = () => {
   const offerIcon = c3;
@@ -181,6 +182,7 @@ const Student = () => {
       {/* ================= GLOBAL VISA & APPLICATION ================= */}
       <GlobalVisa1 />
       <Application1 />
+      <Contact2/>
     </>
   );
 };

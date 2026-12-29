@@ -1,24 +1,142 @@
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /
 
-    # Explicitly serve the prerendered About Us page
-    RewriteRule ^about-us/?$ about-us/index.html [END]
+    # ==========================================
+    # 1. SEO 301 REDIRECTS
+    # ==========================================
 
-    # Serve existing files directly
-    RewriteCond %{REQUEST_FILENAME} -f
-    RewriteRule ^ - [END]
+    # Points calculator redirects
+    RewriteRule ^points-calculator-canada/?$ /migration-assessment/points-calculator-canada/ [R=301,L]
+    RewriteRule ^services/canada-pr-points-calculator/?$ /migration-assessment/points-calculator-canada/ [R=301,L]
+    RewriteRule ^services/australia-pr-points-calculator/?$ /migration-assessment/points-calculator-australia/ [R=301,L]
+    RewriteRule ^points-calculator-new-zealand/?$ /services/student-visa/new-zealand/ [R=301,L]
 
-    # Serve existing directories directly
-    RewriteCond %{REQUEST_FILENAME} -d
-    RewriteRule ^ - [END]
+    # English test redirects
+    RewriteRule ^services/pte/?$ /english-test/pte/ [R=301,L]
+    RewriteRule ^ielts/?$ /english-test/ielts/ [R=301,L]
+    RewriteRule ^pte/?$ /english-test/pte/ [R=301,L]
+    RewriteRule ^toefl/?$ /english-test/toefl/ [R=301,L]
+    RewriteRule ^duolingo/?$ /english-test/duolingo/ [R=301,L]
+    RewriteRule ^languagecert-academic/?$ /english-test/languagecert-academic/ [R=301,L]
+    RewriteRule ^cambridge-c1-advanced/?$ /english-test/cambridge-c1-advanced/ [R=301,L]
 
-    # Redirect index.html URLs to clean URLs
+    # Blog redirects
+    RewriteRule ^switching-from-graduate-route-to-student-visa-in-the-uk-what-you-need-to-know/?$ /blogs/switching-from-graduate-route-to-student-visa-in-the-uk-what-you-need-to-know/ [R=301,L]
+    RewriteRule ^uk-graduate-visa-changes-2027/?$ /blogs/uk-graduate-visa-changes-2027/ [R=301,L]
+    RewriteRule ^uk-graduate-visa-changes-2027-everything-international-students-should-know/?$ /blogs/uk-graduate-visa-changes-2027/ [R=301,L]
+    RewriteRule ^can-i-study-abroad-with-a-low-percentage-complete-guide/?$ /blogs/can-i-study-abroad-with-a-low-percentage-complete-guide/ [R=301,L]
+    RewriteRule ^can-i-study-abroad-with-a-study-gap-complete-guide-for-indian-students/?$ /blogs/can-i-study-abroad-with-a-study-gap-complete-guide-for-indian-students/ [R=301,L]
+    RewriteRule ^why-post-study-work-rights-are-driving-student-choices-in-2026/?$ /blogs/why-post-study-work-rights-are-driving-student-choices-in-2026/ [R=301,L]
+    RewriteRule ^smart-course-choices-in-australia-to-improve-pr-chances/?$ /blogs/smart-course-choices-in-australia-to-improve-pr-chances/ [R=301,L]
+    RewriteRule ^part-time-jobs-abroad-reality-vs-expectations/?$ /blogs/part-time-jobs-abroad-reality-vs-expectations/ [R=301,L]
+    RewriteRule ^essential-documents-every-student-needs-before-applying-abroad/?$ /blogs/essential-documents-every-student-needs-before-applying-abroad/ [R=301,L]
+    RewriteRule ^germany-is-not-an-alternative-it-is-a-strategy/?$ /blogs/germany-is-not-an-alternative-it-is-a-strategy/ [R=301,L]
+    RewriteRule ^essential-tips-for-a-successful-visitor-visa-application/?$ /blogs/essential-tips-for-a-successful-visitor-visa-application/ [R=301,L]
+    RewriteRule ^australias-education-industry-is-changing-what-international-students-need-to-know-in-2026/?$ /blogs/australias-education-industry-is-changing-what-international-students-need-to-know-in-2026/ [R=301,L]
+    RewriteRule ^time-to-reform-australias-student-visa-system/?$ /blogs/time-to-reform-australias-student-visa-system/ [R=301,L]
+    RewriteRule ^why-2026-is-still-the-best-time-for-indian-students-to-study-abroad-despite-visa-changes/?$ /blogs/why-2026-is-still-the-best-time-for-indian-students-to-study-abroad-despite-visa-changes/ [R=301,L]
+    RewriteRule ^idp-shares-at-record-lows-what-this-means-for-international-education-and-migration/?$ /blogs/idp-shares-at-record-lows-what-this-means-for-international-education-and-migration/ [R=301,L]
+    RewriteRule ^how-to-choose-the-right-country-based-on-your-budget/?$ /blogs/how-to-choose-the-right-country-based-on-your-budget/ [R=301,L]
+    RewriteRule ^student-visa-rejected-heres-what-you-should-do-next/?$ /blogs/student-visa-rejected-heres-what-you-should-do-next/ [R=301,L]
+    RewriteRule ^uk-graduate-visa-changes-2027-what-international-students-need-to-know/?$ /blogs/uk-graduate-visa-changes-2027-what-international-students-need-to-know/ [R=301,L]
+    RewriteRule ^parents-biggest-concerns-about-sending-children-abroad/?$ /blogs/parents-biggest-concerns-about-sending-children-abroad/ [R=301,L]
+    RewriteRule ^sop-mistakes-that-can-affect-your-admission-chances/?$ /blogs/sop-mistakes-that-can-affect-your-admission-chances/ [R=301,L]
+    RewriteRule ^common-reasons-why-student-visas-get-rejected/?$ /blogs/common-reasons-why-student-visas-get-rejected/ [R=301,L]
+    RewriteRule ^top-benefits-of-studying-abroad-for-international-students/?$ /blogs/top-benefits-of-studying-abroad-for-international-students/ [R=301,L]
+
+    # News redirects
+    RewriteRule ^france-increases-student-visa-financial-requirement-from-1-august-2026/?$ /news/france-increases-student-visa-financial-requirement-from-1-august-2026/ [R=301,L]
+    RewriteRule ^germany-student-visa-appointment-waiting-list-update/?$ /news/germany-student-visa-appointment-waiting-list-update/ [R=301,L]
+    RewriteRule ^student-visa-now-aud-2500-from-1-july-2026/?$ /news/student-visa-now-aud-2500-from-1-july-2026/ [R=301,L]
+    RewriteRule ^germany-raises-academic-bar-for-indian-students-under-aps-screening/?$ /news/germany-raises-academic-bar-for-indian-students-under-aps-screening/ [R=301,L]
+
+    # Main page and general redirects
+    RewriteRule ^home/?$ / [R=301,L]
+    RewriteRule ^home-copy/?$ / [R=301,L]
+    RewriteRule ^who-we-are/?$ /about-us/ [R=301,L]
+    RewriteRule ^videos/?$ /latest-update/videos/ [R=301,L]
+    RewriteRule ^book-consultation/?$ /contact-us/ [R=301,L]
+    RewriteRule ^contact/?$ /contact-us/ [R=301,L]
+    RewriteRule ^blogs/2/?$ /latest-update/blogs/ [R=301,L]
+    RewriteRule ^terms-conditions/?$ /terms-services/ [R=301,L]
+
+    # Student visa country redirects
+    RewriteRule ^australia/?$ /services/student-visa/australia/ [R=301,L]
+    RewriteRule ^uk/?$ /services/student-visa/united-kingdom/ [R=301,L]
+    RewriteRule ^usa/?$ /services/student-visa/usa/ [R=301,L]
+    RewriteRule ^germany/?$ /services/student-visa/germany/ [R=301,L]
+    RewriteRule ^france/?$ /services/student-visa/france/ [R=301,L]
+    RewriteRule ^canada/?$ /services/student-visa/canada/ [R=301,L]
+    RewriteRule ^dubai/?$ /services/student-visa/dubai/ [R=301,L]
+    RewriteRule ^new-zealand/?$ /services/student-visa/new-zealand/ [R=301,L]
+
+    # Student and other visa redirects
+    RewriteRule ^services/student-visa/uk/?$ /services/student-visa/united-kingdom/ [R=301,L]
+    RewriteRule ^our-services/student-visa/?$ /services/student-visa/ [R=301,L]
+    RewriteRule ^our-services/student-visa/student-visa-uk/?$ /services/student-visa/united-kingdom/ [R=301,L]
+    RewriteRule ^our-services/student-visa/student-visa-australia/?$ /services/student-visa/australia/ [R=301,L]
+    RewriteRule ^our-services/student-visa/student-visa-dubai/?$ /services/student-visa/dubai/ [R=301,L]
+    RewriteRule ^our-services/student-visa/student-visa-dubai/?$ /services/student-visa/dubai/ [R=301,L]
+    RewriteRule ^document-checklist/?$ /services/student-visa/ [R=301,L]
+    RewriteRule ^brochure/student-visa-dubai/?$ /services/student-visa/dubai/ [R=301,L]
+
+    # Service page redirects
+    RewriteRule ^work-visa-copy/?$ /services/work-visa/ [R=301,L]
+    RewriteRule ^visitor-visa-copy/?$ /services/visitor-visa/ [R=301,L]
+    RewriteRule ^dependent-visa/?$ /services/dependent-visa/ [R=301,L]
+    RewriteRule ^dependent-visa-copy/?$ /services/dependent-visa/ [R=301,L]
+    RewriteRule ^visitor-visa/?$ /services/visitor-visa/ [R=301,L]
+    RewriteRule ^work-visa/?$ /services/work-visa/ [R=301,L]
+    RewriteRule ^student-visa/?$ /services/student-visa/ [R=301,L]
+    RewriteRule ^migration-copy/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^migrate-to-australia/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^checklist-for-gsm-general-skilled-migration/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^checklist-for-dama/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^checklist-for-labour-agreement/?$ /services/work-visa/ [R=301,L]
+
+    # Legacy service URLs
+    RewriteRule ^our-services/gsm-general-skilled-migration/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/visitor-evisitor-eta-visa/?$ /services/visitor-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/family-visa/?$ /services/dependent-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/student-guardian-visa/?$ /services/dependent-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/global-talent-visa/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/business-investor-visa/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/working-holiday-work-holiday-visa/?$ /services/work-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/temporary-work-short-stay-visa/?$ /services/work-visa/ [R=301,L]
+    RewriteRule ^our-services/individual/?$ /services/migration-visa/ [R=301,L]
+    RewriteRule ^our-services/labour-agreement/?$ /services/work-visa/ [R=301,L]
+
+    # ==========================================
+    # 2. CLEAN index.html URLS
+    # ==========================================
+
     RewriteCond %{THE_REQUEST} \s/+(.*/)?index\.html(?:[\s?])
     RewriteRule ^(.*/)?index\.html$ /$1 [R=301,L,NE]
 
-    # SPA fallback
+    # ==========================================
+    # 3. PRERENDERED ABOUT US PAGE
+    # ==========================================
+
+    RewriteRule ^about-us/?$ about-us/index.html [END]
+
+    # ==========================================
+    # 4. SERVE EXISTING FILES AND DIRECTORIES
+    # ==========================================
+
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [END]
+
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [END]
+
+    # ==========================================
+    # 5. REACT / VITE SPA FALLBACK
+    # ==========================================
+
     RewriteRule ^ index.html [END]
+
 </IfModule>
 
 DirectoryIndex index.html

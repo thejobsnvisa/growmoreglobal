@@ -135,12 +135,15 @@ const BASE_URL = "https://growmoreglobalvisa.com";
         .replace(/<meta\s+name=["']twitter:[^>]*>/gi, "");
     }
 
-    // Generate individual static article pages
+    // Generate individual static article pages with SEO metadata and article source
     function createPage({
       route,
       title,
       description,
       image,
+      content = "",
+      date = "",
+      category = "",
       type,
     }) {
       const slug = route.split("/").filter(Boolean).pop();
@@ -168,6 +171,8 @@ const BASE_URL = "https://growmoreglobalvisa.com";
       const safeDescription = escapeHTML(description);
       const safeImage = escapeHTML(imageUrl);
       const safeCanonical = escapeHTML(canonicalURL);
+      const safeDate = escapeHTML(date);
+      const safeCategory = escapeHTML(category);
 
       let html = removeExistingMeta(template);
 
@@ -194,9 +199,28 @@ ${imageUrl ? `<meta name="twitter:image" content="${safeImage}" />` : ""}
 
 `;
 
+      const staticArticle = `
+<main id="static-page-content" class="static-page-content">
+  <article>
+    <header>
+      ${safeCategory ? `<p>${safeCategory}</p>` : ""}
+      <h1>${safeTitle}</h1>
+      ${safeDate ? `<time>${safeDate}</time>` : ""}
+      ${imageUrl ? `<img src="${safeImage}" alt="${safeTitle}" />` : ""}
+    </header>
+    <section>${String(content || "").trim()}</section>
+  </article>
+</main>
+`;
+
       html = html.replace(
         "</head>",
         `${metadata}</head>`
+      );
+
+      html = html.replace(
+        "</body>",
+        `${staticArticle}</body>`
       );
 
       fs.writeFileSync(
@@ -221,6 +245,9 @@ ${imageUrl ? `<meta name="twitter:image" content="${safeImage}" />` : ""}
         title: blog.metaTitle,
         description: blog.metaDescription,
         image: blog.image,
+        content: blog.content,
+        date: blog.date,
+        category: blog.category,
         type: "blog",
       });
     });
@@ -232,6 +259,9 @@ ${imageUrl ? `<meta name="twitter:image" content="${safeImage}" />` : ""}
         title: item.metaTitle,
         description: item.metaDescription,
         image: item.image,
+        content: item.content,
+        date: item.date,
+        category: item.category,
         type: "news",
       });
     });

@@ -169,6 +169,26 @@ export default function ScorePanel({ scores, total }) {
           ))}
         </tbody>
       </table>
+      <button
+        type="button"
+        onClick={() => {
+          window.location.href = "/contact-us";
+        }}
+        style={{
+          width: "100%",
+          marginTop: "18px",
+          padding: "11px 16px",
+          border: "none",
+          borderRadius: "10px",
+          backgroundColor:"#dff2ff",
+          color: "#009dcc",
+          fontSize: "15px",
+          fontWeight: 600,
+          cursor: "pointer",
+        }}
+      >
+        Book Consultation
+      </button>
       </div>
       </div>
     </>
@@ -200,6 +220,7 @@ function ScoreRow({ title, value }) {
       >
         {value ?? 0}
       </td>
+
     </tr>
   );
 }

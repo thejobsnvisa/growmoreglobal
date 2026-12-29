@@ -304,9 +304,10 @@ const Contact1 = () => {
         <section className="w-full max-w-[600px]" aria-labelledby="faq-heading">
           <h2
             id="faq-heading"
-            className="mb-3 mt-[-250px] w-[320px] text-[40px] leading-tight text-cyan-700 sm:text-[34px]"
+            className="mb-3 mt-0 w-full max-w-[320px] text-[32px] leading-tight text-cyan-700 sm:text-[34px] lg:mt-[-250px] lg:text-[40px]"
           >
-            <span className="text-[40px] text-cyan-700">Frequently Ask</span> <span className="text-[#5B9E7D] font-semibold text-[60px]">Question</span>
+            <span className="text-[32px] text-cyan-700 sm:text-[40px]">Frequently Ask</span>{" "}
+            <span className="text-[48px] font-semibold text-[#5B9E7D] sm:text-[60px]">Question</span>
           </h2>
 
           <div className="space-y-3">
@@ -365,7 +366,7 @@ const Contact1 = () => {
         </section>
 
         <div
-          className="w-full max-w-[456px] rounded-[20px] p-[16px] sm:p-[30px] mt-[-200px]"
+          className="w-full max-w-[456px] rounded-[20px] p-[16px] sm:p-[30px] lg:mt-[-200px] lg:mb-0 mb-40"
           style={{
             backgroundColor: "#FFFFFFA8",
             boxShadow: "0px 0px 24px 4px #B2AFAF40",

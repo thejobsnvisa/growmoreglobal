@@ -1,10 +1,10 @@
 import img from "../assets/ca1.png";
-import Contact from "../Components/Contact";
 import a3 from "../assets/ca2.png";
 import a4 from "../assets/ca3.png";
 import States4 from "../Components/States4";
 import RequirementsRight8 from "../Components/RequirementsRight8";
 import { Helmet } from "react-helmet-async";
+import Contact4 from "../Components/Contact4";
 
 const StudentvisaCanada = () => {
      const url = "https://growmoreglobalvisa.com/services/student-visa/canada/";
@@ -473,7 +473,7 @@ const StudentvisaCanada = () => {
     </div>
   </div>
 </section>
-      <Contact />
+      <Contact4/>
     </>
   );
 };

@@ -4,6 +4,7 @@ import q9 from "../assets/q9.png";
 import VisitorVisa from "../Components/VisitorVisa";
 import bg2 from "../assets/bg5.png";
 import { Helmet } from "react-helmet-async";
+import Contact6 from "../Components/Contact6";
 
 const Visitor = () => {
    const url = "https://growmoreglobalvisa.com/services/visitor-visa/";
@@ -363,7 +364,7 @@ const Visitor = () => {
     xl:py-10
     mb-50
     lg:mb-20
-    xl:mb-40
+    xl:mb-[-80px]
   "
 >
   <div
@@ -774,6 +775,7 @@ const Visitor = () => {
     </div>
   </div>
 </section>
+  <Contact6/>
     </>
   );
 };

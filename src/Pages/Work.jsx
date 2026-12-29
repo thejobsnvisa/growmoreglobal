@@ -11,6 +11,7 @@ import france from "../assets/france.jpg"
 import uk from "../assets/united kingdom.jpg"
 import canada from "../assets/canada.jpg"
 import { Helmet } from "react-helmet-async";
+import Contact5 from "../Components/Contact5";
 
 const destination = [
   {
@@ -421,6 +422,7 @@ const Work = () => {
       <Application/>
       <Benefit/>
       <GlobalVisa/>
+      <Contact5/>
     </>
   );
 };

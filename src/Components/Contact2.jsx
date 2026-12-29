@@ -365,7 +365,7 @@ const Contact2 = () => {
         </section>
 
         <div
-          className="w-full max-w-[456px] rounded-[20px] p-[16px] sm:p-[30px] mt-[-200px]"
+          className="w-full max-w-[456px] rounded-[20px] p-[16px] sm:p-[30px] lg:mt-[-200px] lg:mb-0 mb-40"
           style={{
             backgroundColor: "#FFFFFFA8",
             boxShadow: "0px 0px 24px 4px #B2AFAF40",
